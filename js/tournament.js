@@ -11,6 +11,7 @@ const statsKey='svmm-tournament-results-v1';
 const characterLabProgressKey='svmm-character-lab-progress-v1';
 const TURN_SECONDS=99;
 const SIM_SECONDS=28;
+const TEAM_SIM_SECONDS=199;
 const SIMULATION_STALL_TIMEOUT_MS=600000;
 const CHARACTER_LAB_MATCH_TIMEOUT_MS=90000;
 const IS_SIMULATION_LANE = new URLSearchParams(location.search).has('simulationLane');
@@ -373,7 +374,8 @@ function launch([first,second],swap=false) {
     game.battleStage=battleStages[0];
     game.mode=current.teamSize===3?'team':'cpu';
     game.controlOverrides={p1:!pair[0].human,p2:!pair[1].human};
-    game.tournamentSeconds=current.simulate?(current.unlimitedTime?null:SIM_SECONDS):TURN_SECONDS;
+    const seconds=current.teamSize===3?(current.teamSeconds??TEAM_SIM_SECONDS):SIM_SECONDS;
+    game.tournamentSeconds=current.simulate?(current.unlimitedTime?null:seconds):TURN_SECONDS;
     try {
         startBattle({rosters:pair.map(entry=>entry.roster),isolateCpu:current.simulate});
         if (current.teamReport || pair.every(entry=>!entry.human))
@@ -633,6 +635,7 @@ export function startTournament(options) {
     current={...options,finished:0,matches:0};
     if (current.teamSize===3) {
         current.teamReport={version:1, mode:options.teamMode??options.kind, seed:options.seed??null,
+            roundSeconds:options.simulate?(options.teamSeconds??TEAM_SIM_SECONDS):TURN_SECONDS,
             startedAt:new Date().toISOString(), status:'in-progress', fighters:{},lineups:{},matches:[]};
     }
     if(current.simulate) { setSimulatedCombatTime(combatNow()); beginMemoryProbe(); }
@@ -1166,6 +1169,8 @@ function downloadTeamReport() {
 function openTeamScheduleMenu() {
     const d=makeDialog('Simulación 3v3');
     const mode=addSelect(d,'Equipos',[['balanced','Sorteo equilibrado (17 combates)'],['manual','Crear dos equipos']]);
+    const seconds=addSelect(d,'Tiempo por combate',[['99','99 s'],['199','199 s'],['299','299 s']]);
+    seconds.value=String(TEAM_SIM_SECONDS);
     const seed=document.createElement('input');
     seed.type='number'; seed.min='0'; seed.max='4294967295'; seed.value=String(Date.now()>>>0);
     const seedLabel=document.createElement('label');
@@ -1204,7 +1209,7 @@ function openTeamScheduleMenu() {
             catch(error) { status.textContent=error.message; return; }
         }
         d.close();
-        startTournament({kind:'teamSchedule',teamMode:mode.value,seed:seedValue,pairs,teamSize:3,total:1,simulate:true});
+        startTournament({kind:'teamSchedule',teamMode:mode.value,seed:seedValue,pairs,teamSeconds:Number(seconds.value),teamSize:3,total:1,simulate:true});
     }),button('Volver',()=>{d.close();openTournamentMenu();}));
     d.showModal();
 }
@@ -1231,7 +1236,7 @@ export function openTournamentMenu() {
             const choose=addSelect(picks,'Luchador '+(i+1),poolList().map(id=>[id,id]));
             choose.selectedIndex=i;
         }
-        msg.textContent=mode.value==='simulate'?'Combates CPU de hasta 28 s simulados. Puedes detener el lote en cualquier momento.':'';
+        msg.textContent=mode.value==='simulate'?`Combates CPU de hasta ${kind.value==='team'?TEAM_SIM_SECONDS:SIM_SECONDS} s simulados. Puedes detener el lote en cualquier momento.`:'';
     }
     kind.onchange=mode.onchange=update;
     d.append(msg,button('Empezar',()=>{

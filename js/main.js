@@ -1,6 +1,6 @@
 import { drawCombatHud, tickReserveHealth } from './combat-hud.js';
 import { pollXboxPads } from './xbox-pad.js';
-import { tickAssistKeys } from './input.js?v=team-lab-1';
+import { tickAssistKeys } from './input.js?v=team-sim-2';
 import { captureTeamTick } from './tournament-damage.js';
 import { drawTeamAssists, tickTeamAssists, interceptTeamAssist, isStampedeCarrying } from './team-assists.js';
 import { drawWind, emitWind } from './wind-effects.js';
@@ -24,12 +24,12 @@ import { storyStage, showStoryResult, pollStoryPad } from './story-mode.js';
 import { bgImage, trebleSprite1, bassSprite3 } from './assets.js';
 import { drawSelectionScreen } from './selection.js';
 import { drawCountdown, drawModeScreen, drawResultScreen } from './menu-screen.js?v=online-3v3-2';
-import { setupInput } from './input.js?v=team-lab-1';
+import { setupInput } from './input.js?v=team-sim-2';
 import { switchTeamFighter } from './battle.js?v=palette-system-1';
 import { getCellCoords } from './utils.js';
 import { drawTrebleFrame, TREBLE_BULLET_IMPACT_A, TREBLE_BULLET_IMPACT_B } from './bass.js';
 import { dealDamage, DEBUG_COMBAT } from './combat-system.js';
-import { tournamentSimulationActive, tournamentSimulationPaused, tournamentResult, interruptTournamentSimulation, sampleTournamentMemory, sampleCharacterLabCombat, startTournament, cancelTournament, tournamentRunning, skipCurrentSimulationCombat } from './tournament.js?v=team-lab-1';
+import { tournamentSimulationActive, tournamentSimulationPaused, tournamentResult, interruptTournamentSimulation, sampleTournamentMemory, sampleCharacterLabCombat, startTournament, cancelTournament, tournamentRunning, skipCurrentSimulationCombat } from './tournament.js?v=team-sim-2';
 import { HIGHWAY_WALLS, landOnStagePlatform } from './wall-system.js';
 import { checkSonicDashAttack, checkSonicRocketAttack } from './sonic.js';
 function visiblePaletteIndex(fighter) {
@@ -748,9 +748,10 @@ function frameDriver(time) {
     if (!tournamentSimulationActive()) gameLoop(time);
     else if (!game.paused && !tournamentSimulationPaused()) {
         const render=!game.quietSimulation;
-        const deadline=performance.now()+(render?9:5);
+        const deadline=performance.now()+(render?12:6);
+        const maxSteps=render?16:12;
         try {
-            for(let i=0;i<(render?6:4) && tournamentSimulationActive();i++) {
+            for(let i=0;i<maxSteps && tournamentSimulationActive();i++) {
                 setSimulatedCombatTime(combatNow()+1000/60);
                 gameLoop(time,render);
                 sampleCharacterLabCombat();
