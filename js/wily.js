@@ -273,7 +273,10 @@ export class Wily extends StoryRobot {
     this.concretes=this.concretes.filter(block=>block.active);
     if(this.wilyMet && target) {
       const met=this.wilyMet, gap=center(target)-met.x;
-      if(now-met.at>10200)this.wilyMet=null;
+      if(Math.abs(gap)<38 && target.getCurrentY()<met.y && target.getCurrentY()+target.getCurrentHeight()>met.y-42) {
+        this.wilyMet=null;
+        dealDamage(target,5,{attacker:this,attackName:'Explosión Met',impactX:met.x,wind:'stormFx'});
+      } else if(now-met.at>10200)this.wilyMet=null;
       else if(met.y<this.feetY) {
         met.vy=Math.min(15,met.vy+.65);
         met.y=Math.min(this.feetY,met.y+met.vy);

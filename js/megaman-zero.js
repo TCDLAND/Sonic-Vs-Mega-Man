@@ -99,11 +99,15 @@ function weaponShot(owner,key,direction,shotAt,level=1){
     const now=combatNow();
     const shield=key==='shield';
     const art=key==='wave'||shield?'saberWave':key==='recoilEX'?'bullet':key;
-    const x=shotAt.x-spec.w/2,y=shotAt.y-spec.h/2;
+    const shieldCell=MM_ZERO_FRAMES.shieldDisc[0];
+    const scale=owner.height/45;
+    const width=shield ? shieldCell[2]*scale : spec.w;
+    const height=shield ? shieldCell[3]*scale : spec.h;
+    const x=shotAt.x-width/2,y=shotAt.y-height/2;
     const shot={
         owner,active:true,basicShot:key==='bullet'&&level===1,
         type:key==='bullet'||key==='charged'?'buster-megaman-zero-'+level:'mmzero-'+key,damage:key==='bullet'&&level===2?11:spec.damage,
-        x,y,width:spec.w,height:spec.h,vx:direction*spec.v*(['bullet','charged'].includes(key) ? .72 : 1),vy:0,projectileForce:spec.force,
+        x,y,width,height,returnsToOwner:shield,vx:direction*spec.v*(['bullet','charged'].includes(key) ? .72 : 1),vy:0,projectileForce:spec.force,
         hitFighters:shield?new WeakSet():null,
         update() {
             const age=combatNow()-now;
@@ -125,7 +129,7 @@ function weaponShot(owner,key,direction,shotAt,level=1){
             const key=shield?'shieldDisc':art==='saberWave'?'waveFx':art;
             const index=Math.min(cellIndex,MM_ZERO_FRAMES[key].length-1);
             const cell=MM_ZERO_FRAMES[key][index];
-            const scale=Math.min(this.width/cell[2],this.height/cell[3]);
+            const scale=shield ? owner.height/45 : Math.min(this.width/cell[2],this.height/cell[3]);
             drawRobotFrame(ctx,renderFrame(key,index,this.x+this.width/2,this.y+(this.height+cell[3]*scale)/2,scale,dir),camera);
         }
     };

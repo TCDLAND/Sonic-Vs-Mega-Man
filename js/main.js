@@ -1,7 +1,7 @@
 import { drawCombatHud, tickReserveHealth } from './combat-hud.js';
 import { pollXboxPads } from './xbox-pad.js';
 import { tickAssistKeys } from './input.js?v=palette-system-1';
-import { drawTeamAssists, tickTeamAssists, interceptTeamAssist } from './team-assists.js';
+import { drawTeamAssists, tickTeamAssists, interceptTeamAssist, isStampedeCarrying } from './team-assists.js';
 import { drawWind, emitWind } from './wind-effects.js';
 import { pollStagePad } from './battle-stages.js';
 import { tickSonicWalk, drawMetalDialogue } from './sonic-chapter.js';
@@ -466,7 +466,7 @@ function gameLoop(time = performance.now(), render = true) {
             if (fighter.superEndsAt != null && formTime >= fighter.superEndsAt) fighter.endSuperForm();
         }
         const oldFeet=[p1.y+p1.height,p2.y+p2.height];
-        const grabbedBy = (target, opponent) => opponent.grabConnected &&
+        const grabbedBy = (target, opponent) => isStampedeCarrying(target) || opponent.grabConnected &&
             !opponent.grabThrown && opponent.grabTarget === target;
         if (!p1.shadowFrozenBy && !grabbedBy(p1, p2)) p1.update(p2.x, p1);
         if (!p2.shadowFrozenBy && !grabbedBy(p2, p1)) p2.update(p1.x, p2);
@@ -522,6 +522,7 @@ function gameLoop(time = performance.now(), render = true) {
             if (target?.interceptFlyingShield?.(proj)) return;
             if (target && (handleSilverAssistShot(proj,target) || target.interceptSilverShot?.(proj))) return;
             const assistHit = target && interceptTeamAssist(proj,target);
+            if (assistHit && proj.hitFighters?.has(target)) return;
             if (!proj.active || !target || target.handleProjectileVsEddie?.(proj) || target.handleProjectileVsConcrete?.(proj)) return;
             const targetBounds = target.getCurrentBounds?.(proj.owner.x + proj.owner.width / 2) || {x:target.x,y:target.getCurrentY(),w:target.width,h:target.getCurrentHeight()};
             const targetY = targetBounds.y, targetH = targetBounds.h;
@@ -534,16 +535,16 @@ function gameLoop(time = performance.now(), render = true) {
             if (proj.active && !proj.hitFighters?.has(target) && (hitsShield || (proj.x < targetBounds.x + targetBounds.w && proj.x + proj.width > targetBounds.x &&
                 proj.y < targetY + targetH && proj.y + proj.height > targetY && projectilePixelHit))) {
                 if (target.reflectDrillProjectile?.(proj)) return;
-                if (target.blocksProjectile?.()) { proj.active = false; return; }
+                if (target.blocksProjectile?.()) { if (!proj.returnsToOwner) proj.active = false; else proj.hitFighters?.add(target); return; }
                 if (target.isSpinDashActive && resolveSpinVsProjectile(target, proj)) return;
                 dealDamage(target, proj.damage, { attacker: proj.owner, attackName: proj.type || 'Proyectil', element: proj.element, basicShot: proj.basicShot, impactX: proj.x + proj.width / 2, projectile: true, hitRect });
-                if (target.lastGuardImpact?.shield) { proj.active=false; return; }
+                if (target.lastGuardImpact?.shield && !proj.returnsToOwner) { proj.active=false; return; }
                 proj.hitFighters?.add(target);
-                const keepOnImpact = proj.onHit?.(target) === false;
-                const keep = proj.hitFighters || keepOnImpact;
+                proj.onHit?.(target);
+                const keep = proj.returnsToOwner === true;
                 if (!keep) proj.active = false;
             }
-            if (assistHit && !proj.hitFighters) proj.active=false;
+            if (assistHit && !proj.returnsToOwner) proj.active=false;
         });
 
         game.bassBullets.forEach((bullet) => {

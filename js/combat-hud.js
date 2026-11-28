@@ -17,7 +17,7 @@ const faces = Object.fromEntries(Object.entries(files).map(([id,name]) => [id,lo
 const frames = [load('marcoP1'),load('marcoP2')];
 const display = new WeakMap();
 const clamp = value => Math.max(0,Math.min(1,value));
-export const RESERVE_HEAL_PER_SECOND = 5;
+export const RESERVE_HEAL_PER_SECOND = 2.5;
 
 export function tickReserveHealth(now) {
     const elapsed = Math.max(0,now-(game.reserveRecoveryAt ?? now))/1000;

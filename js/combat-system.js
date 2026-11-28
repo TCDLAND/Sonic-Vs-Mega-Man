@@ -1,4 +1,4 @@
-export const RED_HEALTH_FRACTION = .30;
+export const RED_HEALTH_FRACTION = .75;
 import { impactWind } from './wind-effects.js';
 import { combatNow } from './combat-clock.js';
 import { captureTournamentHit } from './tournament-damage.js';
@@ -277,7 +277,7 @@ export function dealDamage(receiver, baseDamage, options = {}) {
 
   receiver.recoverableHealth = receiver.health > 0
     ? Math.max(0, Math.min(receiver.maxHealth - receiver.health,
-        (receiver.recoverableHealth || 0) + Math.max(0, healthBeforeHit - receiver.health) * RED_HEALTH_FRACTION))
+        (receiver.recoverableHealth || 0) + Math.max(0, healthBeforeHit - receiver.health) * (receiver.assistRun ? 1 : RED_HEALTH_FRACTION)))
     : 0;
   recordAssistImpact(attacker,receiver,healthBeforeHit-receiver.health,receiver.lastGuardImpact?.blocked);
   const who = receiver === window.__GAME_P1__ ? 'P1' : receiver === window.__GAME_P2__ ? 'P2' : receiver.characterName || 'Fighter';
