@@ -143,7 +143,7 @@ export function dealDamage(receiver, baseDamage, options = {}) {
   }
   baseDamage = shieldDamage;
   const defense = ignoreDefense ? 1 : (receiver.defenseMultiplier ?? 1);
-  const raw = Math.max(0, baseDamage * multiplier * defense);
+  const raw = Math.max(0, baseDamage * multiplier * defense * (attacker?.lastStanding ? 1.10 : 1));
   let finalDamage = Math.round(raw * 100) / 100;
   const now = combatNow();
   const shieldGuard = receiver.shieldRaised;

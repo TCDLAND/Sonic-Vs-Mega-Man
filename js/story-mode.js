@@ -4,7 +4,7 @@ import { storyLines } from './story-script.js';
 import { game } from './state.js';
 import { GAME_STATE } from './config.js';
 import { MAX_HEALTH } from './combat-system.js';
-import { startBattle } from './battle.js';
+import { startBattle } from './battle.js?v=palette-system-1';
 import { sonicScenes, chapterBackgrounds, chapterPortraits, drawSonicChapter, startSonicWalk,
     resetMetalDialogue } from './sonic-chapter.js';
 import { ROCK_SHEETS } from './rock.js';

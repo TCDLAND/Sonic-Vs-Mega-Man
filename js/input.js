@@ -22,7 +22,7 @@ import { startBattle, returnToCharacterSelect, switchTeamFighter, chooseTraining
 import { BusterProjectile, getBusterLevel } from './buster-system.js';
 import { getTouchedWall } from './wall-system.js';
 import { selectionIndexAt, canRandomizeSelection, randomSelectionAt } from './selection.js';
-import { openTournamentMenu, tournamentRunning, tournamentSimulationActive, cancelTournament } from './tournament.js?v=round-robin-snapshots-1';
+import { openTournamentMenu, tournamentRunning, tournamentSimulationActive, cancelTournament } from './tournament.js?v=team-lab-1';
 import { modeOptionAt, resultActionAt } from './menu-screen.js?v=online-3v3-2';
 import { requestTeamAssist } from './team-assists.js';
 import { handleChaosPuddleKey, handleChaosPuddlePointer } from './chaos.js';

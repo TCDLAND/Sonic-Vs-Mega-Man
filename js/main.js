@@ -1,6 +1,7 @@
 import { drawCombatHud, tickReserveHealth } from './combat-hud.js';
 import { pollXboxPads } from './xbox-pad.js';
-import { tickAssistKeys } from './input.js?v=palette-system-1';
+import { tickAssistKeys } from './input.js?v=team-lab-1';
+import { captureTeamTick } from './tournament-damage.js';
 import { drawTeamAssists, tickTeamAssists, interceptTeamAssist, isStampedeCarrying } from './team-assists.js';
 import { drawWind, emitWind } from './wind-effects.js';
 import { pollStagePad } from './battle-stages.js';
@@ -23,12 +24,12 @@ import { storyStage, showStoryResult, pollStoryPad } from './story-mode.js';
 import { bgImage, trebleSprite1, bassSprite3 } from './assets.js';
 import { drawSelectionScreen } from './selection.js';
 import { drawCountdown, drawModeScreen, drawResultScreen } from './menu-screen.js?v=online-3v3-2';
-import { setupInput } from './input.js?v=palette-system-1';
+import { setupInput } from './input.js?v=team-lab-1';
 import { switchTeamFighter } from './battle.js?v=palette-system-1';
 import { getCellCoords } from './utils.js';
 import { drawTrebleFrame, TREBLE_BULLET_IMPACT_A, TREBLE_BULLET_IMPACT_B } from './bass.js';
 import { dealDamage, DEBUG_COMBAT } from './combat-system.js';
-import { tournamentSimulationActive, tournamentSimulationPaused, tournamentResult, interruptTournamentSimulation, sampleTournamentMemory, sampleCharacterLabCombat, startTournament, cancelTournament, tournamentRunning, skipCurrentSimulationCombat } from './tournament.js?v=character-lab-render-5';
+import { tournamentSimulationActive, tournamentSimulationPaused, tournamentResult, interruptTournamentSimulation, sampleTournamentMemory, sampleCharacterLabCombat, startTournament, cancelTournament, tournamentRunning, skipCurrentSimulationCombat } from './tournament.js?v=team-lab-1';
 import { HIGHWAY_WALLS, landOnStagePlatform } from './wall-system.js';
 import { checkSonicDashAttack, checkSonicRocketAttack } from './sonic.js';
 function visiblePaletteIndex(fighter) {
@@ -606,6 +607,20 @@ function gameLoop(time = performance.now(), render = true) {
             window.__GAME_P1__ = p1; window.__GAME_P2__ = p2;
         }
 
+        if (canFight && game.teamFighters) {
+            for (const side of ['p1','p2']) {
+                const roster=game.teamFighters[side];
+                const survivors=roster.filter(fighter=>fighter.health>0);
+                const fighter=game[side];
+                if (roster.length!==3 || survivors.length!==1 || survivors[0]!==fighter || fighter.lastStanding) continue;
+                const opponents=game.teamFighters[side==='p1'?'p2':'p1'].filter(enemy=>enemy.health>0).length;
+                if (!opponents) continue;
+                fighter.lastStanding={enemies:opponents};
+                fighter.addPower?.(50);
+                emitWind('stormFx',fighter.x+fighter.width/2,fighter.y+fighter.height,1,1.5,.8);
+            }
+            captureTeamTick(game,now);
+        }
         if (render) {
         // El agarre de Knuckles alterna capas para que la vuelta se lea como un cuerpo
         // pasando realmente por delante y por detras del rival.

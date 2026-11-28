@@ -100,7 +100,7 @@ function weaponShot(owner,key,direction,shotAt,level=1){
     const shield=key==='shield';
     const art=key==='wave'||shield?'saberWave':key==='recoilEX'?'bullet':key;
     const shieldCell=MM_ZERO_FRAMES.shieldDisc[0];
-    const scale=owner.height/45;
+    const scale=owner.characterScale || 1;
     const width=shield ? shieldCell[2]*scale : spec.w;
     const height=shield ? shieldCell[3]*scale : spec.h;
     const x=shotAt.x-width/2,y=shotAt.y-height/2;
@@ -129,7 +129,7 @@ function weaponShot(owner,key,direction,shotAt,level=1){
             const key=shield?'shieldDisc':art==='saberWave'?'waveFx':art;
             const index=Math.min(cellIndex,MM_ZERO_FRAMES[key].length-1);
             const cell=MM_ZERO_FRAMES[key][index];
-            const scale=shield ? owner.height/45 : Math.min(this.width/cell[2],this.height/cell[3]);
+            const scale=shield ? (owner.characterScale || 1) : Math.min(this.width/cell[2],this.height/cell[3]);
             drawRobotFrame(ctx,renderFrame(key,index,this.x+this.width/2,this.y+(this.height+cell[3]*scale)/2,scale,dir),camera);
         }
     };

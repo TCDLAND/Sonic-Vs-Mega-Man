@@ -128,6 +128,12 @@ export function drawCombatHud(now,remaining) {
                 ctx.fillText(status,textX,y+24);
             }
         });
+        if (active.lastStanding) {
+            ctx.textAlign=right?'right':'left';
+            ctx.font='italic 900 13px system-ui';
+            ctx.fillStyle='#ffe588';
+            ctx.fillText('ÚLTIMO EN PIE',right?ctx.canvas.width-38:38,151);
+        }
         const power=active.power || 0, level=Math.floor(power/100), max=active.maxPower||100;
         const visual=display.get(active);
         visual.power=power+(visual.power-power)*Math.exp(-visual.dt/80);

@@ -1,3 +1,4 @@
+import { captureAssistStat } from './tournament-damage.js';
 import { game, canvas } from './state.js';
 import { combatNow } from './combat-clock.js';
 import { dealDamage } from './combat-system.js';
@@ -17,8 +18,8 @@ const kit = {
     wily: { entry:'dash', actor:'guts', sweep:true, duration:1800 },
     x: { entry:'beam', offset:-75, start:f=>f.startNova(), duration:560 },
     zero: { entry:'dash', offset:55, start:f=>f.startSaberAttack('FIREUP'), duration:760 },
-    'megaman-zero': { entry:'beam', offset:68, shield:true, duration:1050,
-        start:(f,t,d)=>f.beginWeapon('shieldThrow',t,d), delay:360 },
+    'megaman-zero': { entry:'beam', offset:68, shield:true, duration:1190,
+        start:(f,t,d)=>f.beginWeapon('shieldThrow',t,d), delay:500 },
     sonic: { entry:'dash', flank:true, zigzag:true, duration:1850 },
     shadow: { entry:'native', aim:'rival', start(f,t) {
         if (!f.startShadowTeleport(t)) return false;
@@ -69,6 +70,7 @@ export function requestTeamAssist(side,slot=0) {
     const floor = active.feetY;
     const actor = createFighter(spec.actor ?? reserve.characterId,active.x,floor,active.controls);
     actor.teamAssistSide = side;
+    actor.tournamentAssistOwner = reserve.characterId;
     if (spec.actor) { actor.manualRobot=true; actor.nextAttack=now; }
     if (actor.characterId==='bass') actor.setState('idle');
     actor.paletteIndex = reserve.paletteIndex;
@@ -94,6 +96,7 @@ export function requestTeamAssist(side,slot=0) {
     if (spec.entry==='water') emitWind('arc',center(actor),floor,direction,1,.7);
     game.teamAssists ??= {};
     game.teamAssists[side] = a;
+    captureAssistStat(side,reserve.characterId,'assistCalls');
     if (spec.sweep || spec.zigzag) {
         beginAttack(a,enemy,now);
         emitWind('dust',center(actor),floor,direction,1.2,.65);
@@ -105,7 +108,10 @@ export function requestTeamAssist(side,slot=0) {
 export function recordAssistImpact(attacker,target,damage,blocked) {
     const a = attacker?.assistRun;
     if (!a || a.phase!=='attack' || target!==game[rivalSide(attacker.teamAssistSide)]) return;
-    if (damage>0 && !blocked) a.result='hit';
+    if (damage>0 && !blocked) {
+        if (a.result!=='hit') captureAssistStat(attacker.teamAssistSide,a.reserve.characterId,'assistHits');
+        a.result='hit';
+    }
     else if (blocked && a.result!=='hit') a.result='blocked';
 }
 
@@ -158,6 +164,7 @@ export function hitTeamAssist(target,attacker,rect,damage,projectile=false,token
     const a=game.teamAssists?.[side];
     if (!a || (a.phase==='exit' && a.result==='hit') || a.actor.health<=0) return false;
     const f=a.actor;
+    if (a.spec.counter && (a.result==='hit' || f.grabConnected || f.grabTarget)) return false;
     if (rect.x+rect.w<=f.x || rect.x>=f.x+f.width ||
         rect.y+rect.h<=f.getCurrentY() || rect.y>=f.getCurrentY()+f.getCurrentHeight()) return false;
     const now=combatNow();
@@ -167,13 +174,15 @@ export function hitTeamAssist(target,attacker,rect,damage,projectile=false,token
     hitBy.set(key,{assist:a,now});
 
     if (a.spec.shield && f.shieldRaised && (rect.x+rect.w/2-center(f))*a.direction>=-8 && f.characterId==='protoman') {
-        if (damage>=14) {
+        a.shieldWear=(a.shieldWear??0)+damage;
+        captureAssistStat(side,a.reserve.characterId,'assistBlocks');
+        if (a.shieldWear>=12) {
             f.onShieldProjectileBlock?.(damage,now);
             stop(a,'hurt',now);
         }
         if (projectile) a.shieldBlockedProjectile=token;
         emitWind('arc',center(f),f.y+f.height*.7,a.direction,1,.7);
-        return true;
+        return 'shield';
     }
     const hp=f.health;
     dealDamage(f,damage,{attacker,attackName:'Castigo de asistencia',projectile,impactX:rect.x+rect.w/2,wind:'balletFx'});
@@ -187,7 +196,6 @@ export function hitTeamAssist(target,attacker,rect,damage,projectile=false,token
         f.vy=-4;
     } else if (a.spec.counter && f.kAction==='autoCounter') {
         a.at=now;
-        a.result='hit';
     }
     return true;
 }
@@ -338,7 +346,9 @@ export function tickTeamAssists() {
                 f.tryHit?.(target);
                 if (f.characterId==='shadow') {
                     if (!a.comboStarted && !f.shadowTeleportPhase && f.isGrounded && !f.isBusy()) {
+                        f.facingDirection=center(target)>=center(f)?1:-1;
                         f.startShadowChop();
+                        if (f.shadowCombo) f.facingLocked=true;
                         if (f.shadowCombo) { a.comboStarted=true; f.shadowComboQueue=true; }
                     }
                     f.tryShadowComboHit(target);
@@ -394,7 +404,8 @@ export function drawTeamAssists() {
             f.drawGutsAssist(Math.min(9,Math.floor((combatNow()-a.at)/52)),center(f)-game.cameraX,f.feetY,a.direction);
             continue;
         }
-        const opponentX=f.x+(a.phase==='exit'?-a.direction:a.direction)*160;
+        const facing=a.phase==='exit'?-a.direction:f.characterId==='shadow'?f.facingDirection:a.direction;
+        const opponentX=f.x+facing*160;
         withCharacterPalette(f.characterId,f.paletteIndex,()=>f.draw(opponentX));
     }
 }
