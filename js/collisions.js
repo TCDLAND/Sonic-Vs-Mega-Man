@@ -41,7 +41,8 @@ export function checkJabCollision(attacker, receiver) {
     const hitW = 100;
     const hitH = 110;
 
-    if (hitTeamAssist(receiver,attacker,{x:hitX,y:hitY,w:hitW,h:hitH},attacker.jabDamage) || receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.jabHitDone=true; return; }
+    hitTeamAssist(receiver,attacker,{x:hitX,y:hitY,w:hitW,h:hitH},attacker.jabDamage);
+    if (receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.jabHitDone=true; return; }
     const {x:rx,y:ry,w:rw,h:rh} = fighterBounds(receiver,attacker.x+attacker.width/2);
 
     if (hitX < rx + rw && hitX + hitW > rx &&
@@ -68,7 +69,8 @@ export function checkHeavyCollision(attacker, receiver) {
     const hitW = 100;
     const hitH = 100;
 
-    if (hitTeamAssist(receiver,attacker,{x:hitX,y:hitY,w:hitW,h:hitH},8) || receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.heavyHitDone=true; return; }
+    hitTeamAssist(receiver,attacker,{x:hitX,y:hitY,w:hitW,h:hitH},8);
+    if (receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.heavyHitDone=true; return; }
     const {x:rx,y:ry,w:rw,h:rh} = fighterBounds(receiver,attacker.x+attacker.width/2);
 
     if (hitX < rx + rw && hitX + hitW > rx &&
@@ -105,7 +107,8 @@ export function checkKickLightCollision(attacker, receiver) {
     const hitW = 100;
     const hitH = 100;
 
-    if (hitTeamAssist(receiver,attacker,{x:hitX,y:hitY,w:hitW,h:hitH},attacker.kickLightDamage) || receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.kickLightHitDone=true; return; }
+    hitTeamAssist(receiver,attacker,{x:hitX,y:hitY,w:hitW,h:hitH},attacker.kickLightDamage);
+    if (receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.kickLightHitDone=true; return; }
     const {x:rx,y:ry,w:rw,h:rh} = fighterBounds(receiver,attacker.x+attacker.width/2);
 
     if (hitX < rx + rw && hitX + hitW > rx &&
@@ -148,7 +151,8 @@ export function checkKickHeavyCollision(attacker, receiver) {
         return;
     }
 
-    if (hitTeamAssist(receiver,attacker,{x:hitX,y:hitY,w:hitW,h:hitH},attacker.kickHeavyDamageP1) || receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.kickHeavyHitDone=true; return; }
+    hitTeamAssist(receiver,attacker,{x:hitX,y:hitY,w:hitW,h:hitH},attacker.kickHeavyDamageP1);
+    if (receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.kickHeavyHitDone=true; return; }
     const {x:rx,y:ry,w:rw,h:rh} = fighterBounds(receiver,attacker.x+attacker.width/2);
 
     if (hitX < rx + rw && hitX + hitW > rx &&

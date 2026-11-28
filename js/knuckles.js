@@ -81,6 +81,7 @@ export class Knuckles extends PrototypeFighter {
  }
  interceptIncomingHit(damage,options){
   const key=this.kAction,age=combatNow()-this.kAnimStart;
+  if(this.assistPhysicalCounter && options.projectile)return false;
   if(!options.attacker||age<35||age>210||this.isHitstunned())return false;
   if(key==='lowCounter'&&(options.projectile||options.element||
    /saber|sword|espada|blade|cuchilla|roca|bomba|bomb|martillo|escudo|concrete|cutter/i.test(options.attackName??'')))return false;

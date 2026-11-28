@@ -120,7 +120,7 @@ export function drawCombatHud(now,remaining) {
             else {
                 ctx.font='800 9px system-ui';
                 const status = f.health<=0 ? 'KO' : [
-                    'ASIST. '+(assistReady?'✓':assistWait?Math.ceil(assistWait/1000)+' s':'—'),
+                    'ASIST. '+(assistReady?'✓':f===assistOnScreen?.reserve?'EN CAMPO':assistWait?Math.ceil(assistWait/1000)+' s':'—'),
                     'RELEVO '+(tagReady?'✓':tagWait?Math.ceil(tagWait/1000)+' s':'—')
                 ].join(' · ');
                 const textX = right ? x+20 : x+w-20;

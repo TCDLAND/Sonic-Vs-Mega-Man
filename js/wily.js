@@ -289,9 +289,7 @@ export class Wily extends StoryRobot {
       if(age>540)this.gutsAssist=null;
       else if(age>75) {
         assist.x+=assist.dir*14;
-        if(!assist.hit&&target&&Math.abs(center(target)-assist.x)<105&&target.y+target.height>this.feetY-110) {
-          assist.hit=true;dealDamage(target,13,{attacker:this,attackName:'Estampida de Guts Man',impactX:assist.x});
-        }
+        hitGutsStampede(assist,this,target);
       }
     }
   }
@@ -369,4 +367,10 @@ export class Wily extends StoryRobot {
       this.drawGutsAssist(Math.min(9,Math.floor((now-a.at)/52)),a.x-game.cameraX,this.feetY,a.dir);
     }
   }
+}
+
+export function hitGutsStampede(assist,attacker,target) {
+  if (assist.hit || !target || Math.abs(center(target)-assist.x)>=105 || target.y+target.height<=attacker.feetY-110) return;
+  assist.hit=true;
+  dealDamage(target,13,{attacker,attackName:'Estampida de Guts Man',impactX:assist.x});
 }

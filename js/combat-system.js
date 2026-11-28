@@ -104,6 +104,8 @@ function incomingSideIsGuarded(receiver, attacker, impactX) {
   return (sourceX - centerX) * facing >= -Math.max(4, (receiver.width || 48) * 0.10);
 }
 
+import { recordAssistImpact } from './team-assists.js';
+
 export function dealDamage(receiver, baseDamage, options = {}) {
   const { attacker = null, attackName = 'Ataque', multiplier = 1, ignoreDefense = false } = options;
   if (receiver.characterId === 'chaos' && options.element === 'fire') {
@@ -112,6 +114,7 @@ export function dealDamage(receiver, baseDamage, options = {}) {
   }
   const interception = baseDamage > 0 && receiver.interceptIncomingHit?.(baseDamage, options);
   if (interception) {
+    recordAssistImpact(attacker,receiver,0,true);
     receiver.lastGuardImpact = { blocked: true, broken: false, front: true, shield: interception==='shield', at: combatNow() };
     return 0;
   }
@@ -276,6 +279,7 @@ export function dealDamage(receiver, baseDamage, options = {}) {
     ? Math.max(0, Math.min(receiver.maxHealth - receiver.health,
         (receiver.recoverableHealth || 0) + Math.max(0, healthBeforeHit - receiver.health) * RED_HEALTH_FRACTION))
     : 0;
+  recordAssistImpact(attacker,receiver,healthBeforeHit-receiver.health,receiver.lastGuardImpact?.blocked);
   const who = receiver === window.__GAME_P1__ ? 'P1' : receiver === window.__GAME_P2__ ? 'P2' : receiver.characterName || 'Fighter';
   const attackerName = attacker?.characterName || attacker?.characterId || 'Sistema';
   const msg = `${who} recibió ${finalDamage} | HP ${receiver.health}/${receiver.maxHealth ?? MAX_HEALTH}`;

@@ -45,6 +45,7 @@ import {
 , checkZeroSaberCollision } from './collisions.js';
 
 function projectileOpponent(owner, p1, p2) {
+    if (owner?.teamAssistSide) return owner.teamAssistSide==='p1' ? p2 : p1;
     if (owner === p1 || game.teamFighters?.p1.includes(owner)) return p2;
     if (owner === p2 || game.teamFighters?.p2.includes(owner)) return p1;
     return null;
@@ -519,8 +520,9 @@ function gameLoop(time = performance.now(), render = true) {
             if (proj.collisionDisabled) return;
             const target = projectileOpponent(proj.owner, p1, p2);
             if (target?.interceptFlyingShield?.(proj)) return;
-            if (target && (handleSilverAssistShot(proj,target) || interceptTeamAssist(proj,target) || target.interceptSilverShot?.(proj))) return;
-            if (!target || target.handleProjectileVsEddie?.(proj) || target.handleProjectileVsConcrete?.(proj)) return;
+            if (target && (handleSilverAssistShot(proj,target) || target.interceptSilverShot?.(proj))) return;
+            const assistHit = target && interceptTeamAssist(proj,target);
+            if (!proj.active || !target || target.handleProjectileVsEddie?.(proj) || target.handleProjectileVsConcrete?.(proj)) return;
             const targetBounds = target.getCurrentBounds?.(proj.owner.x + proj.owner.width / 2) || {x:target.x,y:target.getCurrentY(),w:target.width,h:target.getCurrentHeight()};
             const targetY = targetBounds.y, targetH = targetBounds.h;
             const projectilePixelHit = typeof proj.pixelHitsTarget === 'function'
@@ -541,6 +543,7 @@ function gameLoop(time = performance.now(), render = true) {
                 const keep = proj.hitFighters || keepOnImpact;
                 if (!keep) proj.active = false;
             }
+            if (assistHit && !proj.hitFighters) proj.active=false;
         });
 
         game.bassBullets.forEach((bullet) => {
@@ -548,9 +551,11 @@ function gameLoop(time = performance.now(), render = true) {
             if (render) withCharacterPalette(bullet.owner?.characterId,visiblePaletteIndex(bullet.owner||{}),()=>bullet.draw(game.cameraX));
             const target = projectileOpponent(bullet.owner, p1, p2);
             if (target?.interceptFlyingShield?.(bullet)) return;
-            if (target && (handleSilverAssistShot(bullet,target) || interceptTeamAssist(bullet,target) || target.interceptSilverShot?.(bullet))) return;
+            if (target && (handleSilverAssistShot(bullet,target) || target.interceptSilverShot?.(bullet))) return;
             if (!target || target.handleProjectileVsEddie?.(bullet) || target.handleProjectileVsConcrete?.(bullet)) return;
-            checkBassBulletCollision(bullet, target);
+            const assistHit=interceptTeamAssist(bullet,target);
+            if (bullet.active) checkBassBulletCollision(bullet,target);
+            if (assistHit) bullet.active=false;
         });
 
         if(!p1.shadowFrozenBy&&!p2.shadowFrozenBy){updateTrebles(p1,p2);updateTrebleBullets(p1,p2);}
