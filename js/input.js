@@ -22,7 +22,7 @@ import { startBattle, returnToCharacterSelect, switchTeamFighter, chooseTraining
 import { BusterProjectile, getBusterLevel } from './buster-system.js';
 import { getTouchedWall } from './wall-system.js';
 import { selectionIndexAt, canRandomizeSelection, randomSelectionAt } from './selection.js';
-import { openTournamentMenu, tournamentRunning, tournamentSimulationActive, cancelTournament } from './tournament.js?v=team-ranking-1';
+import { openTournamentMenu, tournamentRunning, tournamentSimulationActive, cancelTournament } from './tournament.js?v=atlas-cup-1';
 import { modeOptionAt, resultActionAt } from './menu-screen.js?v=online-3v3-2';
 import { requestTeamAssist } from './team-assists.js';
 import { handleChaosPuddleKey, handleChaosPuddlePointer } from './chaos.js';
@@ -308,7 +308,7 @@ export function setupInput() {
 
         if (!e.repeat && handleChaosPuddleKey(e.code)) return;
 
-        if (game.teamFighters && !e.repeat) {
+        if ((game.teamFighters || game.riftGuest) && !e.repeat) {
             if (e.code === 'KeyU' || e.code === 'Quote') {
                 const side = e.code === 'KeyU' ? 'p1' : 'p2';
                 const fighter = game[side];

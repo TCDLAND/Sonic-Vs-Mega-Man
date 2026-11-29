@@ -1,8 +1,10 @@
-import { balancedTeamSchedule, recordTeamMatch } from './team-tournament.js';
+import { balancedTeamSchedule, recordTeamMatch, topTeamLineups } from './team-tournament.js';
+import { combatPortraitFiles } from './combat-hud.js';
 import { game } from './state.js';
 import { GAME_STATE } from './config.js';
 import { combatNow, setSimulatedCombatTime } from './combat-clock.js';
-import { startBattle } from './battle.js?v=palette-system-1';
+import { TRIAL_TEAMS, activeRifts, riftWindow, RIFT_PERIOD, loadRiftProfiles, saveRiftProfiles, riftLevel, newRiftProfile } from './rift-events.js';
+import { createFighter, startBattle } from './battle.js?v=palette-system-1';
 import { battleStages } from './battle-stages.js';
 import { music } from './music.js';
 import { addWinDamage, beginTournamentDamage, endTournamentDamage } from './tournament-damage.js';
@@ -62,6 +64,9 @@ function loadStats() {
             const run=data.characterLabLatest?.[progress?.fighter];
             if(run&&run.startedAt===progress.startedAt&&progress.snapshot)run.lastCheckpoint=progress.snapshot;
             data.teamHistory ??= mergeTeamRanking({},data.teamLatest?.fighters);
+            data.teamPodiums ??= [];
+            if (data.teamLatest?.status==='complete') data.teamLastComplete=data.teamLatest;
+            saveTeamPodium(data.teamPodiums,data.teamLatest);
             return data;
         }
     } catch {}
@@ -255,7 +260,7 @@ function record(a,b,winner,reason) {
     const elapsed=Math.round((combatNow()-current.matchAt)/1000);
     const defeated=winner==='p1'?game.p2:game.p1;
     const damage=endTournamentDamage(winner,reason,defeated);
-    if (current.teamReport) recordTeamMatch(current.teamReport,[a,b],winner,reason,elapsed,damage);
+    if (current.teamReport) recordTeamMatch(current.teamReport,[a,b],winner,reason,elapsed,damage,game.teamFighters);
     if(a.human||b.human) return;
     if(current.kind==='characterLab') {
         recordCharacterLab(a,b,winner,reason,damage,elapsed);
@@ -323,10 +328,16 @@ function showStatus() {
     if(!overlay || !current)return;
     const {status,next,bracket}=overlay;
     const isLab=current.kind==='roundRobin';
+    if (current.rift) {
+        status.textContent=current.rift.title+' · '+(current.matches+1)+'/'+current.pairs.length+' · '+riftAssistLabel(current);
+        next.hidden=true;
+        return;
+    }
     const isCharacterLab=current.kind==='characterLab';
     status.textContent=(isCharacterLab?`Análisis de ${fighterLabel(current.characterLab)} · ${current.matches}/${current.characterLabOpponents.length} rivales`
         :current.kind==='teamSchedule'? 'Torneo 3v3 · '+current.matches+'/'+current.pairs.length+' combates'
         :isLab?'Todos contra todos · '+current.matches+'/'+(current.pairs.length*current.total)+' combates'
+        :current.kind==='trialSix'?'Cuadro de seis equipos · '+trialPhaseName(current.trial.phase)
         :'Torneo '+(current.finished+1)+'/'+current.total+' · ronda '+current.round
         +' · '+current.matches+' combates')
         +(current.activePair?' · '+current.activePair.map(keyOf).join(' vs. '):'')
@@ -357,9 +368,30 @@ function skipCharacterLabCombat(reason='manual') {
     } else launch(current.pairs[current.matches]);
     return true;
 }
+function skipTeamScheduleCombat(reason='manual', error=null) {
+    if (current?.kind!=='teamSchedule' || !current.activePair) return false;
+    const report=current.teamReport;
+    (report.skippedMatches ??= []).push({
+        match:current.matches+1, reason, rosters:current.activePair.map(entry=>entry.roster),
+        activeFighters:[game.p1?.characterId,game.p2?.characterId],
+        assists:Object.values(game.teamAssists??{}).map(assist=>({
+            fighter:assist.reserve.characterId, phase:assist.phase
+        })),
+        elapsedSeconds:current.matchAt==null?0:Math.max(0,Math.floor((combatNow()-current.matchAt)/1000)),
+        ...(error?{error}:{})
+    });
+    endTournamentDamage();
+    current.activePair=null;
+    current.matches++;
+    if (current.matches>=current.pairs.length) finish('Torneo 3v3 terminado con combates omitidos');
+    else queueMicrotask(()=>{if (current?.teamReport===report && !current.activePair) launch(current.pairs[current.matches]);});
+    return true;
+}
+
 function launch([first,second],swap=false) {
     const pair=swap?[second,first]:[first,second];
     current.activePair=pair;
+    current.matchAt=null;
     current.waiting=false;
     current.lastCharacterLabCheckpointAt=combatNow();
     window.clearTimeout(current.matchTimeoutId);
@@ -372,14 +404,15 @@ function launch([first,second],swap=false) {
             persist();
         }
     }
-    game.battleStage=battleStages[0];
+    game.battleStage=battleStages.find(stage=>stage.id===current.rift?.stage)??battleStages[0];
     game.mode=current.teamSize===3?'team':'cpu';
     game.controlOverrides={p1:!pair[0].human,p2:!pair[1].human};
     const seconds=current.teamSize===3?(current.teamSeconds??TEAM_SIM_SECONDS):SIM_SECONDS;
     game.tournamentSeconds=current.simulate?(current.unlimitedTime?null:seconds):TURN_SECONDS;
     try {
-        startBattle({rosters:pair.map(entry=>entry.roster),isolateCpu:current.simulate});
-        if (current.teamReport || pair.every(entry=>!entry.human))
+        startBattle({rosters:pair.map(entry=>entry.roster),isolateCpu:current.simulate,paletteRosters:current.rift?[pair[0].roster.map(()=>0),pair[1].roster.map(()=>1)]:undefined});
+        if (current.rift) setupRiftFight(current);
+        if (current.teamReport || current.rift || pair.every(entry=>!entry.human))
             beginTournamentDamage(game.teamFighters ?? {p1:[game.p1],p2:[game.p2]});
     } catch (error) {
         interruptTournamentSimulation(error,true);
@@ -431,6 +464,7 @@ export function tournamentResult(winner,reason) {
     if(!current?.activePair)return false;
     window.clearTimeout(current.matchTimeoutId);
     const pair=current.activePair;
+    if (current.rift) { finishRiftFight(winner); return true; }
     record(...pair,winner,reason);
     current.matches++;
     if(IS_SIMULATION_LANE&&window.parent!==window) window.parent.postMessage({
@@ -460,6 +494,7 @@ export function tournamentResult(winner,reason) {
         } else launch(current.pairs[current.matches%current.pairs.length]);
         return true;
     }
+    if (current.kind==='trialSix') { advanceTrialSix(pair,winner); return true; }
     if (current.kind==='teamSchedule') {
         if (current.matches>=current.pairs.length) finish('Torneo 3v3 completo');
         else launch(current.pairs[current.matches]);
@@ -529,11 +564,14 @@ function finish(message) {
     if (done?.teamReport) {
         const report=done.teamReport;
         report.finishedAt=new Date().toISOString();
-        report.status=report.error?'error':done.kind==='teamSchedule'
-            ? (done.matches===done.pairs.length?'complete':'interrupted')
+        report.status=report.error?'error':done.kind==='trialSix'
+            ? (done.finished?'complete':'interrupted') : done.kind==='teamSchedule'
+            ? (done.matches===done.pairs.length?(report.skippedMatches?.length?'complete-with-skips':'complete'):'interrupted')
             : (done.finished>=done.total?'complete':'interrupted');
         stats.teamHistory=mergeTeamRanking(stats.teamHistory??{},report.fighters);
         stats.teamLatest=report;
+        if (report.status==='complete') stats.teamLastComplete=report;
+        saveTeamPodium(stats.teamPodiums??=[],report);
         persist();
     }
     if(done?.kind==='characterLab'&&done.characterLab) {
@@ -580,6 +618,7 @@ function finish(message) {
     game.isolateCpu=false;
     game.controlOverrides=null;
     game.quietSimulation=false;
+    game.riftGuest=null;
     game.gameState=GAME_STATE.MODE;
     if(overlay) {overlay.box.remove();overlay=null;}
     music.stop();
@@ -610,6 +649,7 @@ export function interruptTournamentSimulation(error,force=false){
         ...(error instanceof Error&&error.stack?{stack:error.stack}:{}),
         ...(error instanceof Error&&error.cause?{cause:String(error.cause)}:{})
     };
+    if (skipTeamScheduleCombat('error',stats.lastSimulationError)) return;
     if (current.teamReport) current.teamReport.error=stats.lastSimulationError;
     if(current.kind==='characterLab') {
         const latest=stats.characterLabLatest?.[current.characterLab];
@@ -635,10 +675,10 @@ export function startTournament(options) {
         return;
     }
     current={...options,finished:0,matches:0};
-    if (current.teamSize===3) {
+    if (current.teamSize===3 && !current.rift) {
         current.teamReport={version:1, mode:options.teamMode??options.kind, seed:options.seed??null,
             roundSeconds:options.simulate?(options.teamSeconds??TEAM_SIM_SECONDS):TURN_SECONDS,
-            startedAt:new Date().toISOString(), status:'in-progress', fighters:{},lineups:{},matches:[]};
+            startedAt:new Date().toISOString(), status:'in-progress', fighters:{},lineups:{},matches:[],intactWins:[]};
     }
     if(current.simulate) { setSimulatedCombatTime(combatNow()); beginMemoryProbe(); }
     const box=document.createElement('aside');
@@ -650,10 +690,28 @@ export function startTournament(options) {
     summary.textContent='Cuadro de esta ronda';details.append(summary,bracket);
     box.append(status,next,stop,details);document.body.append(box);
     overlay={box,status,next,bracket};
+    if (options.kind==='trialSix') {
+        current.pairs=options.pairs;
+        current.trial={phase:'opening',winners:[],losers:[],history:[]};
+        current.teamReport.bracket=current.trial.history;
+        details.hidden=true;
+        box.insertBefore(button('Ver cuadro',()=>showTrialBracket(current.trial)),stop);
+        launch(current.pairs.shift());
+        return;
+    }
+    if (options.rift) {
+        current.pairs=options.pairs;
+        current.riftParticipants=new Set(options.rift.team.slice(0,1));
+        details.hidden=true;
+        launch(current.pairs[0]);
+        return;
+    }
     if (options.kind==='teamSchedule') {
         current.pairs=options.pairs;
+        if (options.rescue) current.teamReport.rescue=options.rescue;
         current.teamReport.schedule=options.pairs.map(pair=>pair.map(entry=>entry.roster));
         game.quietSimulation=false;
+        box.insertBefore(button('Omitir pelea',()=>skipTeamScheduleCombat()),stop);
         music.stop();
         details.hidden=true;
         launch(current.pairs[0]);
@@ -1124,6 +1182,17 @@ function showReport(message, showLab = false, characterLab = null, showTeam = fa
             '',`Acumulado histórico: ${report?.matches??0} combates · ${report?.wins??0} G / ${report?.losses??0} P / ${report?.draws??0} E`].join('\n');
     }
     if (stats.teamLatest && !characterLab) {
+        const wins=stats.teamLatest.intactWins;
+        if (wins) {
+            const notice=document.createElement('pre');
+            notice.textContent=wins.length
+                ? ['Victorias con los tres vivos · '+wins.length,...wins.map(win=>
+                    'Combate '+win.match+' · '+win.roster.map(({id,finalHealth})=>
+                        fighterLabel(id)+' ('+Math.round(finalHealth)+' PV)').join(' + ')
+                    +' · '+(win.reason==='ko'?'KO':'tiempo'))].join('\n')
+                : 'Ningún equipo ganador terminó con sus tres personajes vivos.';
+            d.append(notice);
+        }
         d.append(
             teamRankingSection('3v3 · Torneo actual',stats.teamLatest.fighters??{},showTeam),
             teamRankingSection('3v3 · Histórico por personaje',stats.teamHistory??{},showTeam)
@@ -1132,7 +1201,8 @@ function showReport(message, showLab = false, characterLab = null, showTeam = fa
     data.hidden=showTeam;
     d.append(data,
         ...(characterLab?[button(`Descargar análisis ${characterLab}.json`,()=>downloadCharacterLab(characterLab))]:[]),
-        ...(stats.teamLatest?[button('Descargar último torneo 3v3',downloadTeamReport)]:[]),
+        ...(stats.teamLatest?.bracket?[button('Ver cuadro de la copa',()=>showTrialBracket({history:stats.teamLatest.bracket}))]:[]),
+        ...(stats.teamLatest?[button('Mejores equipos 3v3',openTeamPodiums),button('Descargar último torneo 3v3',downloadTeamReport)]:[]),
         button('Descargar resultados JSON',downloadStats),button('Cerrar',()=>d.close()));
     d.showModal();
 }
@@ -1194,6 +1264,64 @@ function openRoundRobinMenu() {
     d.showModal();
 }
 
+function saveTeamPodium(history, report) {
+    if (report?.status!=='complete' || history.some(entry=>entry.startedAt===report.startedAt)) return;
+    const teams=topTeamLineups(report);
+    if (teams.length) history.unshift({startedAt:report.startedAt,finishedAt:report.finishedAt,
+        mode:report.mode,seed:report.seed,teams});
+}
+
+function openTeamPodiums() {
+    const d=makeDialog('Mejores equipos 3v3');
+    const criteria=document.createElement('p');
+    criteria.textContent='Orden por victorias, victorias con los tres vivos y vida final media en victorias.';
+    d.append(criteria);
+    for (const [index,podium] of (stats.teamPodiums??[]).entries()) {
+        const section=document.createElement('details');
+        section.open=index===0;
+        const summary=document.createElement('summary');
+        summary.textContent=new Date(podium.finishedAt??podium.startedAt).toLocaleString('es-MX')
+            +' · '+({balanced:'Sorteo equilibrado',manual:'Equipos creados',team:'Eliminación'}[podium.mode]??'3v3');
+        const list=document.createElement('ol');
+        list.className='team-podium';
+        for (const team of podium.teams) {
+            const item=document.createElement('li');
+            const lineup=document.createElement('div');
+            lineup.className='team-podium-lineup';
+            for (const [position,id] of team.roster.entries()) {
+                const card=document.createElement('div');
+                const name=fighterLabel(id);
+                if (combatPortraitFiles[id]) {
+                    const portrait=document.createElement('img');
+                    portrait.src='assets/hud/'+encodeURIComponent(combatPortraitFiles[id])+'.png';
+                    portrait.alt='';
+                    portrait.loading='lazy';
+                    card.append(portrait);
+                }
+                const label=document.createElement('span');
+                label.textContent=['Point','Mid','Anchor'][position]+' · '+name;
+                card.append(label);
+                lineup.append(card);
+            }
+            const results=document.createElement('p');
+            results.textContent=team.wins+' G / '+team.losses+' P / '+team.draws+' E'
+                +' · '+team.intactWins+' con los tres vivos'
+                +(team.averageWinningHealth==null?'':' · '+Math.round(team.averageWinningHealth)+' PV totales de media al ganar');
+            item.append(lineup,results);
+            list.append(item);
+        }
+        section.append(summary,list);
+        d.append(section);
+    }
+    if (!stats.teamPodiums?.length) {
+        const empty=document.createElement('p');
+        empty.textContent='Completa un torneo 3v3 para guardar su clasificación.';
+        d.append(empty);
+    }
+    d.append(button('Cerrar',()=>d.close()));
+    d.showModal();
+}
+
 function downloadTeamReport() {
     const report=stats.teamLatest;
     if (!report) return;
@@ -1202,6 +1330,103 @@ function downloadTeamReport() {
     const link=document.createElement('a');
     link.href=url; link.download='torneo-3v3.json'; link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function openRescueMenu() {
+    const d=makeDialog('Simular torneo con datos previos');
+    const source=addSelect(d,'Clasificación',[['latest','Última simulación completa'],['history','Histórico 3v3']]);
+    const pattern=addSelect(d,'Reparto de compañeros fuertes',[['mirrored','2–2–2 · mismo cruce por ambos lados'],['weighted','1–2–3 · seis alineaciones']]);
+    const groups=document.createElement('div');
+    const preview=document.createElement('div');
+    const status=document.createElement('p');
+    const roster=poolList();
+    const choices=roster.map(id=>[id,fighterLabel(id)]);
+    let placements=[];
+    let fixtures=[];
+    function readGroups() {
+        return [placements.slice(0,3).map(field=>field.value),placements.slice(3).map(field=>field.value)];
+    }
+    function refreshRank() {
+        const data=source.value==='history'?stats.teamHistory:stats.teamLastComplete?.fighters;
+        const ranking=Object.entries(data??{}).filter(([id,row])=>roster.includes(id)&&row.matches>0)
+            .sort((a,b)=>b[1].wins-a[1].wins ||
+                b[1].wins/b[1].matches-a[1].wins/a[1].matches || a[0].localeCompare(b[0]));
+        groups.replaceChildren();
+        preview.replaceChildren();
+        fixtures=[];
+        placements=[];
+        if (ranking.length<6) {
+            status.textContent='Hace falta una clasificación con al menos seis personajes.';
+            return;
+        }
+        const ranked=ranking.map(([id])=>id);
+        const initial=[...ranked.slice(0,3),...ranked.slice(-3).reverse()];
+        placements=initial.map((id,i)=>{
+            const field=addSelect(groups,i<3?'Apoyo #'+(i+1):'Evaluado #'+(i-2),choices);
+            field.value=id;
+            field.onchange=()=>{preview.replaceChildren();fixtures=[];status.textContent='Vuelve a preparar los cruces.';};
+            return field;
+        });
+        status.textContent='Puedes cambiar los seleccionados si hubo empate en el corte.';
+    }
+    function prepare() {
+        preview.replaceChildren();
+        fixtures=[];
+        const [top,focus]=readGroups();
+        if (top.length!==3 || focus.length!==3 || new Set([...top,...focus]).size!==6) {
+            status.textContent='Elige tres apoyos y tres evaluados distintos.';
+            return;
+        }
+        const candidates=roster.filter(id=>!top.includes(id)&&!focus.includes(id));
+        const weighted=pattern.value==='weighted';
+        const indices=weighted?[0,2,2,1,1,2]:[0,1,2];
+        for (const [i,id] of focus.entries()) {
+            for (const [j,index] of indices.entries()) {
+                const support=top[index];
+                const third=candidates[(i+j)%candidates.length];
+                const rivals=roster.filter(other=>!focus.includes(other) && other!==support && other!==third);
+                const rival=[0,1,2].map(n=>rivals[(i*3+j*3+n)%rivals.length]);
+                const row=document.createElement('fieldset');
+                const title=document.createElement('legend');
+                title.textContent=fighterLabel(id)+' · cruce '+(j+1);
+                row.append(title);
+                const ally=addSelect(row,'Tercer compañero',candidates.map(other=>[other,fighterLabel(other)]));
+                ally.value=third;
+                const opponents=rival.map((other,k)=>{
+                    const input=addSelect(row,'Rival '+(k+1),choices);
+                    input.value=other;
+                    return input;
+                });
+                const lineup=document.createElement('p');
+                lineup.textContent='Point: '+fighterLabel(id)+' · Mid: '+fighterLabel(support);
+                row.prepend(lineup);
+                preview.append(row);
+                fixtures.push({id,support,ally,opponents,side:j<3?0:1});
+            }
+        }
+        status.textContent='Revisa los equipos. Se jugarán 18 combates.';
+    }
+    source.onchange=refreshRank;
+    pattern.onchange=()=>{preview.replaceChildren();fixtures=[];status.textContent='Prepara los cruces para aplicar el reparto.';};
+    d.append(groups,button('Preparar cruces',prepare),status,preview,button('Simular',()=>{
+        if (!fixtures.length) {status.textContent='Prepara los cruces primero.';return;}
+        const pairs=[];
+        const [top,focus]=readGroups();
+        for (const {id,support,ally,opponents,side} of fixtures) {
+            const entries=[{roster:[id,support,ally.value]},{roster:opponents.map(input=>input.value)}];
+            if (new Set(entries.flatMap(entry=>entry.roster)).size!==6) {
+                status.textContent='Cada cruce debe tener seis personajes distintos.';
+                return;
+            }
+            if (pattern.value==='mirrored') pairs.push(entries,[entries[1],entries[0]]);
+            else pairs.push(side===0?entries:[entries[1],entries[0]]);
+        }
+        d.close();
+        startTournament({kind:'teamSchedule',teamMode:'rescue',pairs,teamSize:3,total:1,simulate:true,
+            rescue:{source:source.value,pattern:pattern.value,top,focus}});
+    }),button('Volver',()=>{d.close();openTournamentMenu();}));
+    refreshRank();
+    d.showModal();
 }
 
 function openTeamScheduleMenu() {
@@ -1252,6 +1477,283 @@ function openTeamScheduleMenu() {
     d.showModal();
 }
 
+
+function trialPhaseName(phase) {
+    return {opening:'Apertura',recovery:'Repechaje',semifinal:'Semifinales',final:'Final'}[phase];
+}
+
+function trialRoster(entry, title) {
+    const card=document.createElement('div');
+    card.className='trial-team';
+    const heading=document.createElement('strong');
+    heading.textContent=title;
+    card.append(heading);
+    const lineup=document.createElement('div');
+    lineup.className='team-podium-lineup';
+    for (const id of entry.roster) {
+        const member=document.createElement('div');
+        const img=document.createElement('img');
+        img.src='assets/hud/'+encodeURIComponent(combatPortraitFiles[id])+'.png';
+        img.alt='';
+        const label=document.createElement('span');
+        label.textContent=fighterLabel(id);
+        member.append(img,label);
+        lineup.append(member);
+    }
+    card.append(lineup);
+    return card;
+}
+
+function trialMatchNode(pair, title, winner) {
+    const section=document.createElement('article');
+    section.className='trial-match';
+    const heading=document.createElement('h3');
+    heading.textContent=title;
+    const versus=document.createElement('div');
+    versus.className='trial-versus';
+    const badge=document.createElement('span');
+    badge.textContent='VS';
+    versus.append(trialRoster(pair[0],'Equipo '+pair[0].number+(winner===0?' · Gana':'')),badge,
+        trialRoster(pair[1],'Equipo '+pair[1].number+(winner===1?' · Gana':'')));
+    section.append(heading,versus);
+    return section;
+}
+
+function showTrialBracket(trial) {
+    const d=makeDialog('Cuadro de seis equipos');
+    d.classList.add('trial-dialog');
+    const run=current;
+    if (run?.trial===trial) {
+        run.paused=true;
+        d.addEventListener('close',()=>{if(current===run)run.paused=false;});
+    }
+    const board=document.createElement('div');
+    board.className='trial-board';
+    for (const phase of ['opening','recovery','semifinal','final']) {
+        const column=document.createElement('section');
+        const heading=document.createElement('h3');
+        heading.textContent=trialPhaseName(phase);
+        column.append(heading);
+        for (const [i,match] of trial.history.filter(match=>match.phase===phase).entries()) {
+            column.append(trialMatchNode(match.pair,'Cruce '+(i+1)
+                +(match.decidedBy==='draw-lot'?' · Pase por sorteo':''),match.winner));
+        }
+        if (run?.trial===trial && run.trial.phase===phase) {
+            if (run.activePair) column.append(trialMatchNode(run.activePair,'En juego'));
+            for (const pair of run.pairs) column.append(trialMatchNode(pair,'Pendiente'));
+        }
+        if (column.children.length===1) {
+            const pending=document.createElement('p');
+            pending.textContent='Por definir';
+            column.append(pending);
+        }
+        board.append(column);
+    }
+    d.append(board);
+    d.append(button('Cerrar',()=>d.close()));
+    d.showModal();
+}
+
+function openTrialSix() {
+    const d=makeDialog('Copa de seis equipos');
+    d.classList.add('trial-dialog');
+    const entries=TRIAL_TEAMS.map((roster,i)=>({roster:[...roster],number:i+1}));
+    const pairs=[0,2,4].map(i=>[entries[i],entries[i+1]]);
+    const rules=document.createElement('p');
+    rules.textContent='Los tres ganadores avanzan. El repechaje da un cuarto pase y un sorteo decide las semifinales.';
+    d.append(rules,...pairs.map((pair,i)=>trialMatchNode(pair,'Apertura · '+(i+1))),
+        button('Simular copa',()=>{d.close();startTournament({kind:'trialSix',teamSize:3,total:1,pairs,simulate:true});}),
+        button('Volver',()=>{d.close();openTournamentMenu();}));
+    d.showModal();
+}
+
+function advanceTrialSix(pair,result) {
+    const run=current, trial=run.trial;
+    if (result==='draw' && !trial.replayed) {
+        trial.replayed=true;
+        launch(pair,true);
+        return;
+    }
+    // En el segundo empate se sortea el pase para que el cuadro pueda avanzar.
+    const winner=result==='draw'?Number(Math.random()<.5):result==='p1'?0:1;
+    trial.replayed=false;
+    const won=pair[winner], lost=pair[1-winner];
+    trial.history.push({phase:trial.phase,pair,winner,decidedBy:result==='draw'?'draw-lot':'match'});
+    if (trial.phase==='opening') {
+        trial.winners.push(won);
+        trial.losers.push(lost);
+        if (!run.pairs.length) {
+            trial.phase='recovery';
+            trial.recovery=0;
+            const [a,b,c]=shuffle(trial.losers);
+            trial.waiting=c;
+            run.pairs.push([a,b]);
+        }
+    } else if (trial.phase==='recovery') {
+        if (trial.recovery===0) {
+            trial.recoveryLeader=won;
+            run.pairs.push([lost,trial.waiting]);
+        } else if (trial.recovery===1) run.pairs.push([won,trial.recoveryLeader]);
+        else {
+            trial.phase='semifinal';
+            const [a,b,c,d]=shuffle([...trial.winners,won]);
+            trial.finalists=[];
+            run.pairs.push([a,b],[c,d]);
+        }
+        trial.recovery++;
+    } else if (trial.phase==='semifinal') {
+        trial.finalists.push(won);
+        if (trial.finalists.length===2) {
+            trial.phase='final';
+            run.pairs.push(trial.finalists);
+        }
+    } else {
+        run.finished=1;
+        run.teamReport.champion={number:won.number,roster:won.roster};
+        finish('Campeón · '+keyOf(won));
+        return;
+    }
+    launch(run.pairs.shift());
+}
+
+function setupRiftFight(run) {
+    const ally=run.rift.allies[run.matches];
+    const last=run.matches===run.rift.foes.length-1;
+    if (last) {
+        game.p2.paletteIndex=1;
+        if (run.rift.id==='tails' || run.rift.id==='zero') {
+            game.p2.maxHealth+=30;
+            game.p2.health=game.p2.maxHealth;
+        }
+    }
+    if (ally) {
+        const reserve=createFighter(ally,game.p1.x,game.p1.feetY,game.p1.controls);
+        game.riftGuest={reserve,slot:run.teamSize===3?1:0,buster:run.rift.id==='zero' && ally==='x'};
+    }
+}
+
+function riftAssistLabel(run) {
+    const guest=game.riftGuest;
+    return guest ? 'Apoyo: '+fighterLabel(guest.reserve.characterId)+' · '+(guest.buster?'Buster · ':'')
+        +(run.teamSize===3?'↓ + U / LT':'U / LB') : 'Apoyo de equipo';
+}
+
+function finishRiftFight(winner) {
+    const run=current;
+    const battle=endTournamentDamage(winner,game.resultReason,game.p2);
+    for (const id of Object.keys(battle?.p1?.members??{})) run.riftParticipants.add(id);
+    if (winner==='p1' && ++run.matches<run.pairs.length) {
+        launch(run.pairs[run.matches]);
+        return;
+    }
+    current=null;
+    overlay?.box.remove();
+    overlay=null;
+    music.stop();
+    game.riftGuest=null;
+    game.controlOverrides=null;
+    game.tournamentSeconds=null;
+    game.gameState=GAME_STATE.MODE;
+    const completed=winner==='p1';
+    const d=makeDialog(completed?'Anomalía resuelta':'Ruta interrumpida');
+    const info=document.createElement('p');
+    if (completed) {
+        const profile=run.profile;
+        const before=riftLevel(profile.xp);
+        profile.xp+=run.rift.xp;
+        profile.wins++;
+        profile.clears[run.rift.id]=(profile.clears[run.rift.id]??0)+1;
+        for (const id of run.riftParticipants) if (run.rift.team.includes(id))
+            profile.fighters[id]=(profile.fighters[id]??0)+run.rift.xp;
+        try {
+            saveRiftProfiles(run.profileData);
+            info.textContent='+'+run.rift.xp+' XP de cuenta y de cada luchador de tu equipo que participó. Nivel '+before+' → '+riftLevel(profile.xp)+'.';
+        } catch { info.textContent='Completaste la ruta. El navegador no pudo guardar la experiencia.'; }
+    } else info.textContent='La ruta se reinicia desde su primer combate.';
+    d.append(info);
+    if (!completed) d.append(button('Reintentar desde el inicio',()=>{
+        d.close();
+        startRift(run.rift,run.profileData,run.profile);
+    }));
+    d.append(button('Volver al Atlas',()=>{d.close();openRiftMenu();}));
+    d.showModal();
+}
+
+function startRift(rift,profileData,profile) {
+    const pairs=rift.foes.map(roster=>[{roster:rift.team,human:true},{roster}]);
+    startTournament({kind:'rift',rift,profileData,profile,pairs,teamSize:rift.team.length,total:1,simulate:false});
+}
+
+function openRiftMenu() {
+    const d=makeDialog('Atlas de Anomalías');
+    d.classList.add('rift-dialog');
+    const data=loadRiftProfiles();
+    const profile=data.active ? data.profiles[data.active] : null;
+    const text=document.createElement('p');
+    text.textContent=profile?profile.name+' · Cuenta nivel '+riftLevel(profile.xp)+' · '+profile.xp+' XP'
+        :'Entra con un perfil guardado en este navegador.';
+    d.append(text);
+    const name=document.createElement('input');
+    name.placeholder='Nombre de perfil';
+    name.maxLength=24;
+    name.setAttribute('aria-label','Nombre de perfil local');
+    d.append(name,button(profile?'Cambiar perfil':'Entrar',()=>{
+        const value=name.value.trim();
+        if (!value) {text.textContent='Escribe un nombre de perfil.';return;}
+        const id='pilot:'+value.toLowerCase();
+        data.profiles[id]??=newRiftProfile(value);
+        data.active=id;
+        try { saveRiftProfiles(data); }
+        catch {text.textContent='El navegador no pudo guardar el perfil.';return;}
+        d.close();
+        openRiftMenu();
+    }));
+    if (profile) {
+        const levels=document.createElement('details');
+        const summary=document.createElement('summary');
+        summary.textContent='Niveles de personaje';
+        const list=document.createElement('pre');
+        list.textContent=poolList().map(id=>fighterLabel(id)+' · Nv. '+riftLevel(profile.fighters[id]??0)+' · '+(profile.fighters[id]??0)+' XP').join('\n');
+        levels.append(summary,list);
+        d.append(levels);
+        const timer=document.createElement('p');
+        const cards=document.createElement('div');
+        cards.className='rift-cards';
+        d.append(timer,cards);
+        let displayed=null;
+        const render=()=>{
+            const windowId=riftWindow();
+            const seconds=Math.ceil(((windowId+1)*RIFT_PERIOD-Date.now())/1000);
+            timer.textContent='Próxima rotación en '+Math.floor(seconds/3600)+' h '+Math.floor(seconds%3600/60)+' min';
+            if (displayed===windowId) return;
+            displayed=windowId;
+            cards.replaceChildren();
+            for (const event of activeRifts(windowId)) {
+                const card=document.createElement('article');
+                const heading=document.createElement('h3');
+                heading.textContent=event.title;
+                const type=document.createElement('p');
+                type.textContent=event.team.length+'v'+event.team.length+' · '+event.foes.length+' combates · '+event.xp+' XP';
+                const story=document.createElement('p');
+                story.textContent=event.story;
+                const lineup=document.createElement('p');
+                lineup.textContent='Equipo '+event.team.map(fighterLabel).join(' / ');
+                card.append(type,heading,story,lineup,button('Iniciar ruta',()=>{
+                    if (riftWindow()!==windowId) {render();return;}
+                    d.close();
+                    startRift(event,data,profile);
+                }));
+                cards.append(card);
+            }
+        };
+        render();
+        const interval=setInterval(render,1000);
+        d.addEventListener('close',()=>clearInterval(interval),{once:true});
+    }
+    d.append(button('Volver',()=>{d.close();openTournamentMenu();}));
+    d.showModal();
+}
+
 export function openTournamentMenu() {
     if(current)return;
     const d=makeDialog('Torneos');
@@ -1290,6 +1792,10 @@ export function openTournamentMenu() {
     button('Exportar análisis guardado',()=>{d.close();openSavedCharacterLabMenu();}),
     button('Simulación 3v3 equilibrada o manual',()=>{d.close();openTeamScheduleMenu();}),
     button('Todos contra todos',()=>{d.close();openRoundRobinMenu();}),
+    button('Cuadro de seis equipos',()=>{d.close();openTrialSix();}),
+    button('Atlas de Anomalías',()=>{d.close();openRiftMenu();}),
+    button('Simular torneo con datos previos',()=>{d.close();openRescueMenu();}),
+    button('Mejores equipos 3v3',()=>{d.close();openTeamPodiums();}),
     button('Datos de CPU',()=>{d.close();showReport();}),button('Volver',()=>d.close()));
     update();d.showModal();
 }

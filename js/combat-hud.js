@@ -2,18 +2,18 @@ import { deviceFor, usingXbox } from './input-labels.js';
 import { canAssist } from './team-assists.js';
 import { ctx, game } from './state.js';
 
-const files = {
+export const combatPortraitFiles = Object.freeze({
     rock:'Mega Man', protoman:'Proto Man', 'metal-sonic':'Metal Sonic', 'megaman-zero':'MMZero',
     zero:'zero', x:'X', sonic:'Sonic', shadow:'Shadow', silver:'Silver', bass:'Bass',
     emerl:'Emerl', espio:'Espio', knuckles:'Knuckles', eggman:'Eggman', chaos:'Chaos', tails:'Tails', wily:'Wily'
-};
+});
 const leftFacing = new Set(['silver','zero','emerl','megaman-zero']);
 const load = name => {
     const image = new Image();
     image.src = 'assets/hud/' + encodeURIComponent(name) + '.png';
     return image;
 };
-const faces = Object.fromEntries(Object.entries(files).map(([id,name]) => [id,load(name)]));
+const faces = Object.fromEntries(Object.entries(combatPortraitFiles).map(([id,name]) => [id,load(name)]));
 const frames = [load('marcoP1'),load('marcoP2')];
 const display = new WeakMap();
 const clamp = value => Math.max(0,Math.min(1,value));

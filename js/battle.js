@@ -136,6 +136,7 @@ export function startBattle(storyMatch) {
     const floor=setArenaGeometry(game.mode==='story'?null:game.battleStage);
     resetWind();
     resetTeamAssists();
+    game.riftGuest=null;
     resetEggmanSupports();
     game.eggAssists = {};
     game.eggAssistReady = {};

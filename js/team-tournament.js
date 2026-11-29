@@ -30,19 +30,25 @@ function tally(row,result) {
     row.winRate = row.wins/row.matches;
 }
 
-export function recordTeamMatch(report, pair, winner, reason, elapsed, damage) {
+export function recordTeamMatch(report, pair, winner, reason, elapsed, damage, finalRosters) {
     const teams = {};
+    let intactWin = false;
     for (const [index, side] of ['p1','p2'].entries()) {
         const roster = pair[index].roster;
         const result = winner==='draw' ? 'draws' : winner===side ? 'wins' : 'losses';
         const details = roster.map((id,position)=>({
             id,position:TEAM_POSITIONS[position],assistCategory:ASSIST_CATEGORIES[id],
-            ...damage?.[side]?.members?.[id]
+            ...damage?.[side]?.members?.[id],
+            finalHealth:finalRosters?.[side]?.find(fighter=>fighter.characterId===id)?.health ?? null
         }));
         const lineup = report.lineups[roster.join('+')] ??= {
             ...score(), leader:roster[0], assistants:details.slice(1).map(row=>row.assistCategory)
         };
         tally(lineup,result);
+        if (winner===side && details.length===3 && details.every(member=>member.finalHealth>0)) {
+            intactWin=true;
+            lineup.intactWins=(lineup.intactWins??0)+1;
+        }
         teams[side] = details;
         for (const member of details) {
             const row = report.fighters[member.id] ??= {
@@ -68,5 +74,35 @@ export function recordTeamMatch(report, pair, winner, reason, elapsed, damage) {
             }
         }
     }
-    report.matches.push({winner,reason,elapsed,teams});
+    const match=report.matches.length+1;
+    if (intactWin) {
+        (report.intactWins ??= []).push({match,side:winner,reason,elapsed,
+            roster:teams[winner].map(({id,finalHealth})=>({id,finalHealth}))});
+    }
+    report.matches.push({winner,reason,elapsed,teams,intactWin});
+}
+
+export function topTeamLineups(report) {
+    const health = new Map();
+    for (const match of report.matches ?? []) {
+        const winners=match.teams?.[match.winner];
+        if (!winners || !winners.every(member=>Number.isFinite(member.finalHealth))) continue;
+        const key=winners.map(member=>member.id).join('+');
+        const row=health.get(key) ?? {sum:0,count:0};
+        row.sum+=winners.reduce((sum,member)=>sum+member.finalHealth,0);
+        row.count++;
+        health.set(key,row);
+    }
+    return Object.entries(report.lineups ?? {})
+        .filter(([,lineup])=>lineup.wins>0)
+        .map(([key,lineup])=>{
+            const sample=health.get(key);
+            return {roster:key.split('+'), wins:lineup.wins, losses:lineup.losses,
+                draws:lineup.draws, matches:lineup.matches, intactWins:lineup.intactWins??0,
+                averageWinningHealth:sample?Math.round(sample.sum/sample.count*100)/100:null};
+        })
+        .sort((a,b)=>b.wins-a.wins || b.intactWins-a.intactWins ||
+            (b.averageWinningHealth??-1)-(a.averageWinningHealth??-1) ||
+            a.roster.join('+').localeCompare(b.roster.join('+')))
+        .slice(0,3);
 }
