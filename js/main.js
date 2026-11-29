@@ -1,6 +1,6 @@
 import { drawCombatHud, tickReserveHealth } from './combat-hud.js';
 import { pollXboxPads } from './xbox-pad.js';
-import { tickAssistKeys } from './input.js?v=pre-atlas-54ff7ca';
+import { tickAssistKeys } from './input.js?v=team-sim-2';
 import { captureTeamTick } from './tournament-damage.js';
 import { drawTeamAssists, tickTeamAssists, interceptTeamAssist, isStampedeCarrying } from './team-assists.js';
 import { drawWind, emitWind } from './wind-effects.js';
@@ -23,13 +23,13 @@ import { withCharacterPalette } from './character-palettes.js?v=palette-exact-4'
 import { storyStage, showStoryResult, pollStoryPad } from './story-mode.js';
 import { bgImage, trebleSprite1, bassSprite3 } from './assets.js';
 import { drawSelectionScreen } from './selection.js';
-import { drawCountdown, drawModeScreen, drawResultScreen } from './menu-screen.js?v=pre-atlas-54ff7ca';
-import { setupInput } from './input.js?v=pre-atlas-54ff7ca';
+import { drawCountdown, drawModeScreen, drawResultScreen } from './menu-screen.js?v=online-3v3-2';
+import { setupInput } from './input.js?v=team-sim-2';
 import { switchTeamFighter } from './battle.js?v=palette-system-1';
 import { getCellCoords } from './utils.js';
 import { drawTrebleFrame, TREBLE_BULLET_IMPACT_A, TREBLE_BULLET_IMPACT_B } from './bass.js';
 import { dealDamage, DEBUG_COMBAT } from './combat-system.js';
-import { tournamentSimulationActive, tournamentSimulationPaused, tournamentResult, interruptTournamentSimulation, sampleTournamentMemory, sampleCharacterLabCombat, startTournament, cancelTournament, tournamentRunning, skipCurrentSimulationCombat } from './tournament.js?v=pre-atlas-54ff7ca';
+import { tournamentSimulationActive, tournamentSimulationPaused, tournamentResult, interruptTournamentSimulation, sampleTournamentMemory, sampleCharacterLabCombat, startTournament, cancelTournament, tournamentRunning, skipCurrentSimulationCombat } from './tournament.js?v=team-sim-2';
 import { HIGHWAY_WALLS, landOnStagePlatform } from './wall-system.js';
 import { checkSonicDashAttack, checkSonicRocketAttack } from './sonic.js';
 function visiblePaletteIndex(fighter) {

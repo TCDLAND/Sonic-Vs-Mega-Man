@@ -61,7 +61,6 @@ function loadStats() {
             const progress=JSON.parse(localStorage.getItem(characterLabProgressKey));
             const run=data.characterLabLatest?.[progress?.fighter];
             if(run&&run.startedAt===progress.startedAt&&progress.snapshot)run.lastCheckpoint=progress.snapshot;
-            data.teamHistory ??= mergeTeamRanking({},data.teamLatest?.fighters);
             return data;
         }
     } catch {}
@@ -532,7 +531,6 @@ function finish(message) {
         report.status=report.error?'error':done.kind==='teamSchedule'
             ? (done.matches===done.pairs.length?'complete':'interrupted')
             : (done.finished>=done.total?'complete':'interrupted');
-        stats.teamHistory=mergeTeamRanking(stats.teamHistory??{},report.fighters);
         stats.teamLatest=report;
         persist();
     }
@@ -583,7 +581,7 @@ function finish(message) {
     game.gameState=GAME_STATE.MODE;
     if(overlay) {overlay.box.remove();overlay=null;}
     music.stop();
-    showReport(message+(done?.simulate?' · '+done.matches+' combates':''),done?.kind==='roundRobin',done?.kind==='characterLab'?done.characterLab:null,Boolean(done?.teamReport));
+    showReport(message+(done?.simulate?' · '+done.matches+' combates':''),done?.kind==='roundRobin',done?.kind==='characterLab'?done.characterLab:null);
 }
 
 export function tournamentSimulationActive(){return Boolean(current?.simulate);}
@@ -965,36 +963,7 @@ function fighterLabel(id) {
         shadow:'Shadow',knuckles:'Knuckles',tails:'Tails',silver:'Silver',chaos:'Chaos',
         emerl:'Emerl','metal-sonic':'Metal Sonic'})[id] ?? id;
 }
-function mergeTeamRanking(history, fighters={}) {
-    for (const [id,source] of Object.entries(fighters)) {
-        const row=history[id] ??= {matches:0,wins:0,losses:0,draws:0};
-        for (const key of ['matches','wins','losses','draws']) row[key]+=source[key]??0;
-    }
-    return history;
-}
-
-function teamRankingSection(title, fighters, open) {
-    const section=document.createElement('details');
-    section.open=open;
-    const summary=document.createElement('summary');
-    summary.textContent=title;
-    const content=document.createElement('pre');
-    const rows=Object.entries(fighters).sort((a,b)=>b[1].wins-a[1].wins ||
-        (b[1].wins/(b[1].matches||1))-(a[1].wins/(a[1].matches||1)) ||
-        fighterLabel(a[0]).localeCompare(fighterLabel(b[0]),'es'));
-    let rank=0;
-    let previous;
-    content.textContent=rows.map(([id,row],index)=>{
-        const rate=row.matches?row.wins/row.matches:0;
-        if (row.wins!==previous?.wins || rate!==previous.rate) rank=index+1;
-        previous={wins:row.wins,rate};
-        return `${rank}. ${fighterLabel(id)} · ${row.wins} G / ${row.losses} P / ${row.draws} E · ${row.matches} PJ · ${(100*rate).toFixed(1)} %`;
-    }).join('\n') || 'Sin combates terminados.';
-    section.append(summary,content);
-    return section;
-}
-
-function showReport(message, showLab = false, characterLab = null, showTeam = false) {
+function showReport(message, showLab = false, characterLab = null) {
     const d=makeDialog(message||'Resultados de la CPU');
     const data=document.createElement('pre');
     const opponent=addSelect(d,'Cruces: consultar derrotas por rival',[]);
@@ -1123,13 +1092,6 @@ function showReport(message, showLab = false, characterLab = null, showTeam = fa
             '',`Ataques de la estrategia CPU sin intento (acumulado): ${!report?.cpuStrategyMoveCatalog?.length?'este personaje aún no tiene catálogo de acciones de CPU definido':report.neverAttempted?.length?report.neverAttempted.map(name=>MOVE_LABELS[name]??name).join(', '):'ninguno según el catálogo registrado'}`,
             '',`Acumulado histórico: ${report?.matches??0} combates · ${report?.wins??0} G / ${report?.losses??0} P / ${report?.draws??0} E`].join('\n');
     }
-    if (stats.teamLatest && !characterLab) {
-        d.append(
-            teamRankingSection('3v3 · Torneo actual',stats.teamLatest.fighters??{},showTeam),
-            teamRankingSection('3v3 · Histórico por personaje',stats.teamHistory??{},showTeam)
-        );
-    }
-    data.hidden=showTeam;
     d.append(data,
         ...(characterLab?[button(`Descargar análisis ${characterLab}.json`,()=>downloadCharacterLab(characterLab))]:[]),
         ...(stats.teamLatest?[button('Descargar último torneo 3v3',downloadTeamReport)]:[]),
