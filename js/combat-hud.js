@@ -1,3 +1,4 @@
+import { lazyGameImages } from './game-images.js';
 import { deviceFor, usingXbox } from './input-labels.js';
 import { canAssist } from './team-assists.js';
 import { ctx, game } from './state.js';
@@ -13,7 +14,9 @@ const load = name => {
     image.src = 'assets/hud/' + encodeURIComponent(name) + '.png';
     return image;
 };
-export const combatPortraitImages = Object.fromEntries(Object.entries(combatPortraitFiles).map(([id,name]) => [id,load(name)]));
+export const combatPortraitImages = lazyGameImages(Object.fromEntries(
+    Object.entries(combatPortraitFiles).map(([id,name])=>[id,'assets/hud/'+encodeURIComponent(name)+'.png'])
+));
 const frames = [load('marcoP1'),load('marcoP2')];
 const display = new WeakMap();
 const clamp = value => Math.max(0,Math.min(1,value));
