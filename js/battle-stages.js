@@ -22,6 +22,7 @@ export const battleStages = definitions.map(([id, label, src, track]) => {
         get image() {
             if (!image) {
                 image=new Image();
+                image.fetchPriority='high';
                 image.src=src;
             }
             return image;

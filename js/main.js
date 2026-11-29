@@ -1,4 +1,4 @@
-import { drawCombatHud, tickReserveHealth } from './combat-hud.js?v=portrait-fallback-1';
+import { drawCombatHud, tickReserveHealth, combatPortraitImages } from './combat-hud.js?v=portrait-fallback-1';
 import { pollXboxPads } from './xbox-pad.js';
 import { tickAssistKeys } from './input.js?v=atlas-menu-1';
 import { captureTeamTick } from './tournament-damage.js';
@@ -414,6 +414,50 @@ function drawOffscreenFighter(fighter, color) {
     ctx.restore();
 }
 
+let battleArtCountdown=null;
+let battleArtStarted=0;
+
+function waitForBattleArt(now, render) {
+    const countdown=game.countdown;
+    if (game.mode==='online' || tournamentSimulationActive() || countdown?.phase!=='waiting' || countdown.artReady) return false;
+    if (battleArtCountdown!==countdown) {
+        battleArtCountdown=countdown;
+        battleArtStarted=now;
+    }
+    const stage=storyStage || game.battleStage?.image || bgImage;
+    const waiting=[];
+    if (!stage?.naturalWidth) waiting.push('escenario');
+    const fighters=game.teamFighters ? [...game.teamFighters.p1,...game.teamFighters.p2] : [game.p1,game.p2];
+    for (const fighter of fighters) {
+        const portrait=combatPortraitImages[fighter.characterId];
+        if (portrait && !portrait.complete) waiting.push('retrato de '+fighter.characterName);
+        if (fighter===game.p1 || fighter===game.p2) {
+            const rival=fighter===game.p1?game.p2:game.p1;
+            if (typeof fighter.getPixelBodyFrame==='function' && !fighter.getPixelBodyFrame(rival.x)?.img?.naturalWidth)
+                waiting.push('sprite de '+fighter.characterName);
+        }
+    }
+    if (!waiting.length) {
+        countdown.artReady=true;
+        return false;
+    }
+    if (render) {
+        const slow=now-battleArtStarted>8000;
+        ctx.save();
+        ctx.fillStyle='#09152c';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.textAlign='center';
+        ctx.fillStyle='#e5f4ff';
+        ctx.font='800 28px system-ui';
+        ctx.fillText(slow?'Algunas imágenes aún no cargan':'Cargando imágenes del combate',canvas.width/2,canvas.height/2-14);
+        ctx.font='16px system-ui';
+        ctx.fillText(waiting.slice(0,4).join(' · '),canvas.width/2,canvas.height/2+18,canvas.width-80);
+        if (slow) ctx.fillText('Esc para abrir el menú de pausa y volver a la selección',canvas.width/2,canvas.height/2+50);
+        ctx.restore();
+    }
+    return true;
+}
+
 function gameLoop(time = performance.now(), render = true) {
     if (render) {
         music.tick(time);
@@ -434,6 +478,7 @@ function gameLoop(time = performance.now(), render = true) {
     else if (game.gameState === GAME_STATE.SONIC_WALK) tickSonicWalk(time);
     else if (game.gameState === GAME_STATE.ADVENTURE) tickAdventure(time);
     else if (game.gameState === GAME_STATE.BATTLE) {
+        if (waitForBattleArt(time,render)) return;
         let p1 = game.p1;
         let p2 = game.p2;
         window.__GAME_P1__ = p1; window.__GAME_P2__ = p2;
@@ -454,7 +499,8 @@ function gameLoop(time = performance.now(), render = true) {
         if (targetCameraX > maxCameraX) targetCameraX = maxCameraX;
         game.cameraX += (targetCameraX - game.cameraX) * 0.1;
 
-        const stageImage = storyStage || game.battleStage?.image || bgImage;
+        const selectedStageImage = storyStage || game.battleStage?.image || bgImage;
+        const stageImage = selectedStageImage.naturalWidth ? selectedStageImage : bgImage;
         if (render && stageImage.complete && stageImage.naturalWidth) {
             const sx = stageImage.naturalWidth / worldWidth;
             ctx.drawImage(stageImage, game.cameraX * sx, 0, canvas.width * sx, stageImage.naturalHeight,
