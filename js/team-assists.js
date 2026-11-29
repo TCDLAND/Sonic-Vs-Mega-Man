@@ -58,20 +58,13 @@ export function canAssist(fighter) { return Boolean(fighter?.health>0 && kit[fig
 
 export function requestTeamAssist(side,slot=0) {
     const now = combatNow(), active = game[side], enemy = game[rivalSide(side)];
-    const guest=side==='p1' && game.riftGuest?.slot===slot ? game.riftGuest : null;
-    const reserve = guest?.reserve ?? teamAssistSlots(side)[slot];
+    const reserve = teamAssistSlots(side)[slot];
     if (!canAssist(reserve) || !active || !enemy || active.health<=0 ||
         game.teamAssists?.[side] || now<(reserve.teamAssistReadyAt||0) ||
         active.tagLockedUntil>now || active.shadowFrozenBy ||
         !['0','go'].includes(game.countdown?.phase)) return false;
 
-    const spec = guest?.buster ? {
-        entry:'beam',offset:-65,duration:670,start(actor,target,direction) {
-            actor.onBusterFired(3,direction);
-            game.projectiles.push(new BusterProjectile(actor,3,direction));
-            return true;
-        }
-    } : kit[reserve.characterId];
+    const spec = kit[reserve.characterId];
     const sideDirection = center(enemy)>=center(active) ? 1 : -1;
     const direction = spec.flank ? -sideDirection : sideDirection;
     const floor = active.feetY;
