@@ -1684,7 +1684,7 @@ function startRift(rift,profileData,profile) {
     startTournament({kind:'rift',rift,profileData,profile,pairs,teamSize:rift.team.length,total:1,simulate:false});
 }
 
-function openRiftMenu() {
+export function openRiftMenu() {
     const d=makeDialog('Atlas de Anomalías');
     d.classList.add('rift-dialog');
     const data=loadRiftProfiles();

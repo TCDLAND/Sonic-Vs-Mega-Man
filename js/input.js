@@ -22,8 +22,8 @@ import { startBattle, returnToCharacterSelect, switchTeamFighter, chooseTraining
 import { BusterProjectile, getBusterLevel } from './buster-system.js';
 import { getTouchedWall } from './wall-system.js';
 import { selectionIndexAt, canRandomizeSelection, randomSelectionAt } from './selection.js?v=portrait-fallback-1';
-import { openTournamentMenu, tournamentRunning, tournamentSimulationActive, cancelTournament } from './tournament.js?v=portrait-fallback-1';
-import { modeOptionAt, resultActionAt } from './menu-screen.js?v=online-3v3-2';
+import { openRiftMenu, openTournamentMenu, tournamentRunning, tournamentSimulationActive, cancelTournament } from './tournament.js?v=atlas-menu-1';
+import { modeOptionAt, resultActionAt } from './menu-screen.js?v=atlas-menu-1';
 import { requestTeamAssist } from './team-assists.js';
 import { handleChaosPuddleKey, handleChaosPuddlePointer } from './chaos.js';
 import { isBattleHelpOpen, toggleBattlePause } from './pause-menu.js?v=knuckles-moves-3';
@@ -121,6 +121,7 @@ function toggleSelectionPalette(side) {
 }
 
 function chooseMode(index) {
+    if (index === 7) { openRiftMenu(); return; }
     if (index === 5) { openTournamentMenu(); return; }
     if (index === 6) { openOnlineLobby(); return; }
     if (index === 3) { openStoryCampaigns(); return; }
@@ -209,8 +210,8 @@ export function setupInput() {
         if (game.gameState === GAME_STATE.MODE) {
             if(tournamentRunning()) return;
             if (e.code === 'KeyG' && !e.repeat) { openCharacterGuide(); return; }
-            if (!e.repeat && ['KeyA', 'ArrowLeft'].includes(e.code)) game.modeCursor = (game.modeCursor + 6) % 7;
-            if (!e.repeat && ['KeyD', 'ArrowRight'].includes(e.code)) game.modeCursor = (game.modeCursor + 1) % 7;
+            if (!e.repeat && ['KeyA', 'ArrowLeft'].includes(e.code)) game.modeCursor = (game.modeCursor + 7) % 8;
+            if (!e.repeat && ['KeyD', 'ArrowRight'].includes(e.code)) game.modeCursor = (game.modeCursor + 1) % 8;
             if (!e.repeat && ['KeyJ', 'Comma', 'Space', 'Enter'].includes(e.code)) chooseMode(game.modeCursor);
             return;
         }
