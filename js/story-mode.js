@@ -1,11 +1,10 @@
-import { lazyGameImages, loadGameImage } from './game-images.js';
 import { music } from './music.js';
 import { preflightAdventure, startAdventure, startTransport, stopAdventure } from './story-platform.js';
 import { storyLines } from './story-script.js';
 import { game } from './state.js';
 import { GAME_STATE } from './config.js';
 import { MAX_HEALTH } from './combat-system.js';
-import { startBattle } from './battle.js?v=palette-system-1';
+import { startBattle } from './battle.js';
 import { sonicScenes, chapterBackgrounds, chapterPortraits, drawSonicChapter, startSonicWalk,
     resetMetalDialogue } from './sonic-chapter.js';
 import { ROCK_SHEETS } from './rock.js';
@@ -13,11 +12,14 @@ import { robotFrame, drawRobotFrame } from './robot-sprites.js';
 import { frameFor as emerlFrame } from './emerl.js';
 import { shieldLayers } from './emerl-shield.js';
 
-const backgrounds = lazyGameImages({
-    wily:'assets/Fondos/DoctorWilyLab.png', light:'assets/Fondos/DoctorLightLab.png',
-    museum:'assets/Fondos/Museo.png', city:'assets/Fondos/DoctorLightLab.png',
-    museumEntrance:'assets/story/museum-entrance.png'
-});
+const backgrounds = {};
+for (const [key, file] of Object.entries({ wily: 'DoctorWilyLab', light: 'DoctorLightLab', museum: 'Museo', city: 'DoctorLightLab' })) {
+    backgrounds[key] = new Image();
+    backgrounds[key].src = 'assets/Fondos/' + file + '.png';
+}
+
+backgrounds.museumEntrance = new Image();
+backgrounds.museumEntrance.src = 'assets/story/museum-entrance.png';
 
 const portraits = {
     wily: ['Dr. Wily', 'Wily/Wily_', 'Confiado'],
@@ -67,7 +69,7 @@ function readProgress() {
 function saveProgress(flags) {
     try { localStorage.setItem(progressKey, JSON.stringify({ ...readProgress(), ...flags })); } catch {}
 }
-Object.defineProperties(backgrounds,Object.getOwnPropertyDescriptors(chapterBackgrounds));
+Object.assign(backgrounds, chapterBackgrounds);
 for (const [id, label] of Object.entries({ sonic:'Sonic', knuckles:'Knuckles', tails:'Tails', eggman:'Eggman', metal:'Metal Sonic', tikal:'Tikal' })) {
     portraits[id] = [label, null, ''];
 }
@@ -105,7 +107,7 @@ const castContext = cast.getContext('2d');
 const light = [
     ['assets/story/light-idle.png', 44],
     ['assets/story/light-point.png', 47]
-].map(([src, width]) => { return { get image() { return loadGameImage(src); }, width }; });
+].map(([src, width]) => { const image = new Image(); image.src = src; return { image, width }; });
 let castStarted = 0;
 let castSpeaker;
 let castPair = [];

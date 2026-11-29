@@ -1,4 +1,3 @@
-import { lazyGameImages } from './game-images.js';
 import { canvas, ctx, game } from './state.js';
 import { GAME_STATE } from './config.js';
 import { music } from './music.js';
@@ -26,7 +25,12 @@ const paths = {
     grinderBare: 'assets/story/madgrinder2.png',
     met: 'assets/images/story-robots/met.png'
 };
-const art = lazyGameImages(paths);
+const art = Object.fromEntries(Object.entries(paths).map(([key, url]) => {
+    const img = new Image();
+    img.onerror = () => console.warn('[Historia] Recurso no disponible:', url);
+    img.src = url;
+    return [key, img];
+}));
 const stageSpec = {
     lab: { width: 2172, platforms: [[0, 2172, FLOOR]], track: 'light_lab' },
     street: { width: 4840, platforms: [[0, 1500, FLOOR], [1680, 2790, FLOOR], [2990, 4840, FLOOR]], track: 'city_stage',

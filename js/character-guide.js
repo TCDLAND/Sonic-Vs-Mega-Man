@@ -1,7 +1,7 @@
 import { padSpinChord, usingXbox, xboxCommand } from './input-labels.js';
 import { storyRobotGuide } from './story-robot.js';
 import { BUSTER_CONFIGS } from './buster-system.js';
-import { getSelectionRoster } from './selection.js?v=portrait-fallback-1';
+import { getSelectionRoster } from './selection.js';
 import { moves } from './pause-menu.js?v=combo-silver-2';
 import { BASS_MOVES, PROTO_MOVES } from './robot-combat.js';
 import { SPIN_PROFILES } from './spin-system.js';

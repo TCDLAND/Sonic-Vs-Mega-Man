@@ -18,18 +18,17 @@ import { Zero } from './zero.js';
 import { Rock } from './rock.js';
 import { Knuckles } from './knuckles.js?v=knuckles-moves-3';
 import { Bass, Treble } from './bass.js';
-import { startBattle, returnToCharacterSelect, switchTeamFighter, chooseTrainingTeams } from './battle.js?v=palette-system-1';
+import { startBattle, returnToCharacterSelect, switchTeamFighter, chooseTrainingTeams } from './battle.js?v=team3-1';
 import { BusterProjectile, getBusterLevel } from './buster-system.js';
 import { getTouchedWall } from './wall-system.js';
-import { selectionIndexAt, canRandomizeSelection, randomSelectionAt } from './selection.js?v=portrait-fallback-1';
-import { openRiftMenu, openTournamentMenu, tournamentRunning, tournamentSimulationActive, cancelTournament } from './tournament.js?v=atlas-profile-1';
-import { modeOptionAt, resultActionAt } from './menu-screen.js?v=atlas-menu-1';
+import { selectionIndexAt, canRandomizeSelection, randomSelectionAt } from './selection.js';
+import { openTournamentMenu, tournamentRunning, tournamentSimulationActive, cancelTournament } from './tournament.js?v=round-robin-snapshots-1';
+import { modeOptionAt, resultActionAt } from './menu-screen.js?v=online-3v3-2';
 import { requestTeamAssist } from './team-assists.js';
 import { handleChaosPuddleKey, handleChaosPuddlePointer } from './chaos.js';
 import { isBattleHelpOpen, toggleBattlePause } from './pause-menu.js?v=knuckles-moves-3';
-import { openCharacterGuide, isCharacterGuideOpen, guideButtonAt } from './character-guide.js?v=portrait-fallback-1';
-import { openOnlineLobby, handleOnlineSelectionKey, releaseOnlineInputs, routeOnlineKey } from './online.js?v=palette-system-1';
-import { getSelectionPalette } from './character-palettes.js?v=palette-exact-4';
+import { openCharacterGuide, isCharacterGuideOpen, guideButtonAt } from './character-guide.js';
+import { openOnlineLobby, handleOnlineSelectionKey, releaseOnlineInputs, routeOnlineKey } from './online.js?v=online-controls-1';
 
 function isHumanInputForCpu(event) {
     if (!event.isTrusted && !event.gamepadInput) return false;
@@ -80,7 +79,7 @@ function handleBasicCombo(fighter, code) {
 
 function startRandomBattle() {
     const [blue, red] = chooseTrainingTeams();
-    if (game.mode === 'team') { game.teamRosters = [blue, red]; game.teamPaletteRosters=[blue.map(()=>0),red.map(()=>0)]; }
+    if (game.mode === 'team') game.teamRosters = [blue, red];
     const s = game.characterSelection;
     s.p1Index = s.chars.indexOf(blue[0]);
     s.p2Index = s.chars.indexOf(red[0]);
@@ -94,34 +93,14 @@ function confirmFighter(side) {
     if (game.mode === 'team') {
         const roster = game.teamRosters[side === 'p1' ? 0 : 1];
         const id = selection.chars[selection[side + 'Index']];
-        if (roster.includes(id)) return;
-        const otherIndex = game.teamRosters[side === 'p1' ? 1 : 0].indexOf(id);
-        let palette = getSelectionPalette(selection,side);
-        const otherPalette = game.teamPaletteRosters?.[side === 'p1' ? 1 : 0]?.[otherIndex];
-        if (otherIndex >= 0 && otherPalette === palette) palette ^= 1;
+        if (game.teamRosters.some(team => team.includes(id))) return;
         roster.push(id);
-        game.teamPaletteRosters[side === 'p1' ? 0 : 1].push(palette);
         if (roster.length < 3) return;
-    } else {
-        const other = side === 'p1' ? 'p2' : 'p1';
-        const id = selection.chars[selection[side + 'Index']];
-        const otherId = selection.chars[selection[other + 'Index']];
-        selection[side+'Palette']=getSelectionPalette(selection,side);
-        if (selection[other + 'Confirmed'] && id === otherId &&
-            selection[side + 'Palette'] === selection[other + 'Palette']) {
-            selection[side + 'Palette'] = selection[other + 'Palette'] ^ 1;
-        }
     }
     selection[side + 'Confirmed'] = true;
 }
 
-function toggleSelectionPalette(side) {
-    const s=game.characterSelection;
-    if (!s[side+'Confirmed']) s[side+'Palette'] = getSelectionPalette(s,side) ^ 1;
-}
-
 function chooseMode(index) {
-    if (index === 7) { openRiftMenu(); return; }
     if (index === 5) { openTournamentMenu(); return; }
     if (index === 6) { openOnlineLobby(); return; }
     if (index === 3) { openStoryCampaigns(); return; }
@@ -130,7 +109,6 @@ function chooseMode(index) {
     game.mode = ['cpu', 'local', 'team', 'story', 'practice'][index];
     game.gameState = GAME_STATE.SELECT;
     game.teamRosters = [[], []];
-    game.teamPaletteRosters = [[], []];
     game.characterSelection.p1Confirmed = false;
     game.characterSelection.p2Confirmed = false;
 }
@@ -210,8 +188,8 @@ export function setupInput() {
         if (game.gameState === GAME_STATE.MODE) {
             if(tournamentRunning()) return;
             if (e.code === 'KeyG' && !e.repeat) { openCharacterGuide(); return; }
-            if (!e.repeat && ['KeyA', 'ArrowLeft'].includes(e.code)) game.modeCursor = (game.modeCursor + 7) % 8;
-            if (!e.repeat && ['KeyD', 'ArrowRight'].includes(e.code)) game.modeCursor = (game.modeCursor + 1) % 8;
+            if (!e.repeat && ['KeyA', 'ArrowLeft'].includes(e.code)) game.modeCursor = (game.modeCursor + 6) % 7;
+            if (!e.repeat && ['KeyD', 'ArrowRight'].includes(e.code)) game.modeCursor = (game.modeCursor + 1) % 7;
             if (!e.repeat && ['KeyJ', 'Comma', 'Space', 'Enter'].includes(e.code)) chooseMode(game.modeCursor);
             return;
         }
@@ -227,8 +205,6 @@ export function setupInput() {
         // ============================
         if (game.gameState === GAME_STATE.SELECT) {
             if (handleOnlineSelectionKey(e)) return;
-            if (e.code === 'KeyI' && !e.repeat) toggleSelectionPalette('p1');
-            if (e.code === 'Period' && !e.repeat) toggleSelectionPalette('p2');
             if (e.code === 'KeyR' && !e.repeat && canRandomizeSelection()) {
                 startRandomBattle();
                 return;
@@ -309,7 +285,7 @@ export function setupInput() {
 
         if (!e.repeat && handleChaosPuddleKey(e.code)) return;
 
-        if ((game.teamFighters || game.riftGuest) && !e.repeat) {
+        if (game.teamFighters && !e.repeat) {
             if (e.code === 'KeyU' || e.code === 'Quote') {
                 const side = e.code === 'KeyU' ? 'p1' : 'p2';
                 const fighter = game[side];

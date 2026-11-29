@@ -1,4 +1,4 @@
-export const RED_HEALTH_FRACTION = .75;
+export const RED_HEALTH_FRACTION = .30;
 import { impactWind } from './wind-effects.js';
 import { combatNow } from './combat-clock.js';
 import { captureTournamentHit } from './tournament-damage.js';
@@ -104,8 +104,6 @@ function incomingSideIsGuarded(receiver, attacker, impactX) {
   return (sourceX - centerX) * facing >= -Math.max(4, (receiver.width || 48) * 0.10);
 }
 
-import { recordAssistImpact } from './team-assists.js';
-
 export function dealDamage(receiver, baseDamage, options = {}) {
   const { attacker = null, attackName = 'Ataque', multiplier = 1, ignoreDefense = false } = options;
   if (receiver.characterId === 'chaos' && options.element === 'fire') {
@@ -114,7 +112,6 @@ export function dealDamage(receiver, baseDamage, options = {}) {
   }
   const interception = baseDamage > 0 && receiver.interceptIncomingHit?.(baseDamage, options);
   if (interception) {
-    recordAssistImpact(attacker,receiver,0,true);
     receiver.lastGuardImpact = { blocked: true, broken: false, front: true, shield: interception==='shield', at: combatNow() };
     return 0;
   }
@@ -143,7 +140,7 @@ export function dealDamage(receiver, baseDamage, options = {}) {
   }
   baseDamage = shieldDamage;
   const defense = ignoreDefense ? 1 : (receiver.defenseMultiplier ?? 1);
-  const raw = Math.max(0, baseDamage * multiplier * defense * (attacker?.lastStanding ? 1.10 : 1));
+  const raw = Math.max(0, baseDamage * multiplier * defense);
   let finalDamage = Math.round(raw * 100) / 100;
   const now = combatNow();
   const shieldGuard = receiver.shieldRaised;
@@ -277,9 +274,8 @@ export function dealDamage(receiver, baseDamage, options = {}) {
 
   receiver.recoverableHealth = receiver.health > 0
     ? Math.max(0, Math.min(receiver.maxHealth - receiver.health,
-        (receiver.recoverableHealth || 0) + Math.max(0, healthBeforeHit - receiver.health) * (receiver.assistRun ? 1 : RED_HEALTH_FRACTION)))
+        (receiver.recoverableHealth || 0) + Math.max(0, healthBeforeHit - receiver.health) * RED_HEALTH_FRACTION))
     : 0;
-  recordAssistImpact(attacker,receiver,healthBeforeHit-receiver.health,receiver.lastGuardImpact?.blocked);
   const who = receiver === window.__GAME_P1__ ? 'P1' : receiver === window.__GAME_P2__ ? 'P2' : receiver.characterName || 'Fighter';
   const attackerName = attacker?.characterName || attacker?.characterId || 'Sistema';
   const msg = `${who} recibió ${finalDamage} | HP ${receiver.health}/${receiver.maxHealth ?? MAX_HEALTH}`;

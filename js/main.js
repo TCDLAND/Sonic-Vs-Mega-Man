@@ -1,8 +1,7 @@
-import { drawCombatHud, tickReserveHealth, combatPortraitImages } from './combat-hud.js?v=portrait-fallback-1';
+import { drawCombatHud, tickReserveHealth } from './combat-hud.js';
 import { pollXboxPads } from './xbox-pad.js';
-import { tickAssistKeys } from './input.js?v=atlas-profile-1';
-import { captureTeamTick } from './tournament-damage.js';
-import { drawTeamAssists, tickTeamAssists, interceptTeamAssist, isStampedeCarrying } from './team-assists.js';
+import { tickAssistKeys } from './input.js?v=knuckles-moves-3';
+import { drawTeamAssists, tickTeamAssists, interceptTeamAssist } from './team-assists.js';
 import { drawWind, emitWind } from './wind-effects.js';
 import { pollStagePad } from './battle-stages.js';
 import { tickSonicWalk, drawMetalDialogue } from './sonic-chapter.js';
@@ -19,25 +18,18 @@ import { combatNow, setSimulatedCombatTime } from './combat-clock.js';
 
 import { worldWidth, GAME_STATE } from './config.js';
 import { game, ctx, canvas, tongueCtx } from './state.js';
-import { withCharacterPalette } from './character-palettes.js?v=palette-exact-4';
 import { storyStage, showStoryResult, pollStoryPad } from './story-mode.js';
 import { bgImage, trebleSprite1, bassSprite3 } from './assets.js';
-import { drawSelectionScreen } from './selection.js?v=portrait-fallback-1';
-import { drawCountdown, drawModeScreen, drawResultScreen } from './menu-screen.js?v=atlas-menu-1';
-import { setupInput } from './input.js?v=atlas-profile-1';
-import { switchTeamFighter } from './battle.js?v=palette-system-1';
+import { drawSelectionScreen } from './selection.js';
+import { drawCountdown, drawModeScreen, drawResultScreen } from './menu-screen.js?v=online-3v3-2';
+import { setupInput } from './input.js?v=knuckles-moves-3';
+import { switchTeamFighter } from './battle.js?v=team3-1';
 import { getCellCoords } from './utils.js';
 import { drawTrebleFrame, TREBLE_BULLET_IMPACT_A, TREBLE_BULLET_IMPACT_B } from './bass.js';
 import { dealDamage, DEBUG_COMBAT } from './combat-system.js';
-import { tournamentSimulationActive, tournamentSimulationPaused, tournamentResult, interruptTournamentSimulation, sampleTournamentMemory, sampleCharacterLabCombat, startTournament, cancelTournament, tournamentRunning, skipCurrentSimulationCombat } from './tournament.js?v=atlas-profile-1';
+import { tournamentSimulationActive, tournamentSimulationPaused, tournamentResult, interruptTournamentSimulation, sampleTournamentMemory, startTournament, cancelTournament, tournamentRunning, skipCurrentSimulationCombat } from './tournament.js?v=round-robin-unique-pairs-1';
 import { HIGHWAY_WALLS, landOnStagePlatform } from './wall-system.js';
 import { checkSonicDashAttack, checkSonicRocketAttack } from './sonic.js';
-function visiblePaletteIndex(fighter) {
-    return fighter.superEndsAt != null && combatNow() < fighter.superEndsAt ? 0 : fighter.paletteIndex;
-}
-function drawFighterWithPalette(fighter, opponentX) {
-    return withCharacterPalette(fighter.characterId, visiblePaletteIndex(fighter), () => fighter.draw(opponentX));
-}
 import {
     checkJabCollision, checkHeavyCollision,
     checkKickLightCollision, checkKickHeavyCollision,
@@ -46,7 +38,6 @@ import {
 , checkZeroSaberCollision } from './collisions.js';
 
 function projectileOpponent(owner, p1, p2) {
-    if (owner?.teamAssistSide) return owner.teamAssistSide==='p1' ? p2 : p1;
     if (owner === p1 || game.teamFighters?.p1.includes(owner)) return p2;
     if (owner === p2 || game.teamFighters?.p2.includes(owner)) return p1;
     return null;
@@ -264,7 +255,7 @@ function drawTagEffects(now) {
             ctx.save();
             ctx.globalAlpha = 1-phase;
             ctx.translate(worldX-effect.outgoing.x,0);
-            withCharacterPalette(effect.outgoing.characterId,visiblePaletteIndex(effect.outgoing),()=>effect.outgoing.draw(rival.x));
+            effect.outgoing.draw(rival.x);
             ctx.restore();
         }
         const color = effect.side === 'p1' ? '#28aaff' : '#ff3e65';
@@ -414,50 +405,6 @@ function drawOffscreenFighter(fighter, color) {
     ctx.restore();
 }
 
-let battleArtCountdown=null;
-let battleArtStarted=0;
-
-function waitForBattleArt(now, render) {
-    const countdown=game.countdown;
-    if (game.mode==='online' || tournamentSimulationActive() || countdown?.phase!=='waiting' || countdown.artReady) return false;
-    if (battleArtCountdown!==countdown) {
-        battleArtCountdown=countdown;
-        battleArtStarted=now;
-    }
-    const stage=storyStage || game.battleStage?.image || bgImage;
-    const waiting=[];
-    if (!stage?.naturalWidth) waiting.push('escenario');
-    const fighters=game.teamFighters ? [...game.teamFighters.p1,...game.teamFighters.p2] : [game.p1,game.p2];
-    for (const fighter of fighters) {
-        const portrait=combatPortraitImages[fighter.characterId];
-        if (portrait && !portrait.complete) waiting.push('retrato de '+fighter.characterName);
-        if (fighter===game.p1 || fighter===game.p2) {
-            const rival=fighter===game.p1?game.p2:game.p1;
-            if (typeof fighter.getPixelBodyFrame==='function' && !fighter.getPixelBodyFrame(rival.x)?.img?.naturalWidth)
-                waiting.push('sprite de '+fighter.characterName);
-        }
-    }
-    if (!waiting.length) {
-        countdown.artReady=true;
-        return false;
-    }
-    if (render) {
-        const slow=now-battleArtStarted>8000;
-        ctx.save();
-        ctx.fillStyle='#09152c';
-        ctx.fillRect(0,0,canvas.width,canvas.height);
-        ctx.textAlign='center';
-        ctx.fillStyle='#e5f4ff';
-        ctx.font='800 28px system-ui';
-        ctx.fillText(slow?'Algunas imágenes aún no cargan':'Cargando imágenes del combate',canvas.width/2,canvas.height/2-14);
-        ctx.font='16px system-ui';
-        ctx.fillText(waiting.slice(0,4).join(' · '),canvas.width/2,canvas.height/2+18,canvas.width-80);
-        if (slow) ctx.fillText('Esc para abrir el menú de pausa y volver a la selección',canvas.width/2,canvas.height/2+50);
-        ctx.restore();
-    }
-    return true;
-}
-
 function gameLoop(time = performance.now(), render = true) {
     if (render) {
         music.tick(time);
@@ -478,7 +425,6 @@ function gameLoop(time = performance.now(), render = true) {
     else if (game.gameState === GAME_STATE.SONIC_WALK) tickSonicWalk(time);
     else if (game.gameState === GAME_STATE.ADVENTURE) tickAdventure(time);
     else if (game.gameState === GAME_STATE.BATTLE) {
-        if (waitForBattleArt(time,render)) return;
         let p1 = game.p1;
         let p2 = game.p2;
         window.__GAME_P1__ = p1; window.__GAME_P2__ = p2;
@@ -499,8 +445,7 @@ function gameLoop(time = performance.now(), render = true) {
         if (targetCameraX > maxCameraX) targetCameraX = maxCameraX;
         game.cameraX += (targetCameraX - game.cameraX) * 0.1;
 
-        const selectedStageImage = storyStage || game.battleStage?.image || bgImage;
-        const stageImage = selectedStageImage.naturalWidth ? selectedStageImage : bgImage;
+        const stageImage = storyStage || game.battleStage?.image || bgImage;
         if (render && stageImage.complete && stageImage.naturalWidth) {
             const sx = stageImage.naturalWidth / worldWidth;
             ctx.drawImage(stageImage, game.cameraX * sx, 0, canvas.width * sx, stageImage.naturalHeight,
@@ -513,7 +458,7 @@ function gameLoop(time = performance.now(), render = true) {
             if (fighter.superEndsAt != null && formTime >= fighter.superEndsAt) fighter.endSuperForm();
         }
         const oldFeet=[p1.y+p1.height,p2.y+p2.height];
-        const grabbedBy = (target, opponent) => isStampedeCarrying(target) || opponent.grabConnected &&
+        const grabbedBy = (target, opponent) => opponent.grabConnected &&
             !opponent.grabThrown && opponent.grabTarget === target;
         if (!p1.shadowFrozenBy && !grabbedBy(p1, p2)) p1.update(p2.x, p1);
         if (!p2.shadowFrozenBy && !grabbedBy(p2, p1)) p2.update(p1.x, p2);
@@ -563,14 +508,12 @@ function gameLoop(time = performance.now(), render = true) {
         if (canFight && !p1.shadowFrozenBy && !p2.shadowFrozenBy) { updateEggAssists(); updateEggmanSupports(); tickTeamAssists(); }
         game.projectiles.forEach((proj) => {
             if (!proj.active) return;
-            if (render) withCharacterPalette(proj.owner?.characterId,visiblePaletteIndex(proj.owner||{}),()=>proj.draw(game.cameraX));
+            if (render) proj.draw(game.cameraX);
             if (proj.collisionDisabled) return;
             const target = projectileOpponent(proj.owner, p1, p2);
             if (target?.interceptFlyingShield?.(proj)) return;
-            if (target && (handleSilverAssistShot(proj,target) || target.interceptSilverShot?.(proj))) return;
-            const assistHit = target && interceptTeamAssist(proj,target);
-            if (assistHit && proj.hitFighters?.has(target)) return;
-            if (!proj.active || !target || target.handleProjectileVsEddie?.(proj) || target.handleProjectileVsConcrete?.(proj)) return;
+            if (target && (handleSilverAssistShot(proj,target) || interceptTeamAssist(proj,target) || target.interceptSilverShot?.(proj))) return;
+            if (!target || target.handleProjectileVsEddie?.(proj) || target.handleProjectileVsConcrete?.(proj)) return;
             const targetBounds = target.getCurrentBounds?.(proj.owner.x + proj.owner.width / 2) || {x:target.x,y:target.getCurrentY(),w:target.width,h:target.getCurrentHeight()};
             const targetY = targetBounds.y, targetH = targetBounds.h;
             const projectilePixelHit = typeof proj.pixelHitsTarget === 'function'
@@ -582,28 +525,25 @@ function gameLoop(time = performance.now(), render = true) {
             if (proj.active && !proj.hitFighters?.has(target) && (hitsShield || (proj.x < targetBounds.x + targetBounds.w && proj.x + proj.width > targetBounds.x &&
                 proj.y < targetY + targetH && proj.y + proj.height > targetY && projectilePixelHit))) {
                 if (target.reflectDrillProjectile?.(proj)) return;
-                if (target.blocksProjectile?.()) { if (!proj.returnsToOwner) proj.active = false; else proj.hitFighters?.add(target); return; }
+                if (target.blocksProjectile?.()) { proj.active = false; return; }
                 if (target.isSpinDashActive && resolveSpinVsProjectile(target, proj)) return;
                 dealDamage(target, proj.damage, { attacker: proj.owner, attackName: proj.type || 'Proyectil', element: proj.element, basicShot: proj.basicShot, impactX: proj.x + proj.width / 2, projectile: true, hitRect });
-                if (target.lastGuardImpact?.shield && !proj.returnsToOwner) { proj.active=false; return; }
+                if (target.lastGuardImpact?.shield) { proj.active=false; return; }
                 proj.hitFighters?.add(target);
-                proj.onHit?.(target);
-                const keep = proj.returnsToOwner === true;
+                const keepOnImpact = proj.onHit?.(target) === false;
+                const keep = proj.hitFighters || keepOnImpact;
                 if (!keep) proj.active = false;
             }
-            if (assistHit && !proj.returnsToOwner) proj.active=false;
         });
 
         game.bassBullets.forEach((bullet) => {
             if (!bullet.active) return;
-            if (render) withCharacterPalette(bullet.owner?.characterId,visiblePaletteIndex(bullet.owner||{}),()=>bullet.draw(game.cameraX));
+            if (render) bullet.draw(game.cameraX);
             const target = projectileOpponent(bullet.owner, p1, p2);
             if (target?.interceptFlyingShield?.(bullet)) return;
-            if (target && (handleSilverAssistShot(bullet,target) || target.interceptSilverShot?.(bullet))) return;
+            if (target && (handleSilverAssistShot(bullet,target) || interceptTeamAssist(bullet,target) || target.interceptSilverShot?.(bullet))) return;
             if (!target || target.handleProjectileVsEddie?.(bullet) || target.handleProjectileVsConcrete?.(bullet)) return;
-            const assistHit=interceptTeamAssist(bullet,target);
-            if (bullet.active) checkBassBulletCollision(bullet,target);
-            if (assistHit) bullet.active=false;
+            checkBassBulletCollision(bullet, target);
         });
 
         if(!p1.shadowFrozenBy&&!p2.shadowFrozenBy){updateTrebles(p1,p2);updateTrebleBullets(p1,p2);}
@@ -653,38 +593,23 @@ function gameLoop(time = performance.now(), render = true) {
             window.__GAME_P1__ = p1; window.__GAME_P2__ = p2;
         }
 
-        if (canFight && game.teamFighters) {
-            for (const side of ['p1','p2']) {
-                const roster=game.teamFighters[side];
-                const survivors=roster.filter(fighter=>fighter.health>0);
-                const fighter=game[side];
-                if (roster.length!==3 || survivors.length!==1 || survivors[0]!==fighter || fighter.lastStanding) continue;
-                const opponents=game.teamFighters[side==='p1'?'p2':'p1'].filter(enemy=>enemy.health>0).length;
-                if (!opponents) continue;
-                fighter.lastStanding={enemies:opponents};
-                fighter.addPower?.(50);
-                emitWind('stormFx',fighter.x+fighter.width/2,fighter.y+fighter.height,1,1.5,.8);
-            }
-            captureTeamTick(game,now);
-        }
         if (render) {
         // El agarre de Knuckles alterna capas para que la vuelta se lea como un cuerpo
         // pasando realmente por delante y por detras del rival.
         const p1Grab = p1.characterId === 'knuckles' && p1.grabConnected && p1.grabTarget === p2;
         const p2Grab = p2.characterId === 'knuckles' && p2.grabConnected && p2.grabTarget === p1;
         if (p1Grab) {
-            if (p1.grabDrawInFront()) { drawFighterWithPalette(p2,p2.getVisualOpponentX ? p2.getVisualOpponentX(p1.x) : p1.x); drawFighterWithPalette(p1,p1.getVisualOpponentX ? p1.getVisualOpponentX(p2.x) : p2.x); }
-            else { drawFighterWithPalette(p1,p1.getVisualOpponentX ? p1.getVisualOpponentX(p2.x) : p2.x); drawFighterWithPalette(p2,p2.getVisualOpponentX ? p2.getVisualOpponentX(p1.x) : p1.x); }
+            if (p1.grabDrawInFront()) { p2.draw(p2.getVisualOpponentX ? p2.getVisualOpponentX(p1.x) : p1.x); p1.draw(p1.getVisualOpponentX ? p1.getVisualOpponentX(p2.x) : p2.x); }
+            else { p1.draw(p1.getVisualOpponentX ? p1.getVisualOpponentX(p2.x) : p2.x); p2.draw(p2.getVisualOpponentX ? p2.getVisualOpponentX(p1.x) : p1.x); }
         } else if (p2Grab) {
-            if (p2.grabDrawInFront()) { drawFighterWithPalette(p1,p1.getVisualOpponentX ? p1.getVisualOpponentX(p2.x) : p2.x); drawFighterWithPalette(p2,p2.getVisualOpponentX ? p2.getVisualOpponentX(p1.x) : p1.x); }
-            else { drawFighterWithPalette(p2,p2.getVisualOpponentX ? p2.getVisualOpponentX(p1.x) : p1.x); drawFighterWithPalette(p1,p1.getVisualOpponentX ? p1.getVisualOpponentX(p2.x) : p2.x); }
+            if (p2.grabDrawInFront()) { p1.draw(p1.getVisualOpponentX ? p1.getVisualOpponentX(p2.x) : p2.x); p2.draw(p2.getVisualOpponentX ? p2.getVisualOpponentX(p1.x) : p1.x); }
+            else { p2.draw(p2.getVisualOpponentX ? p2.getVisualOpponentX(p1.x) : p1.x); p1.draw(p1.getVisualOpponentX ? p1.getVisualOpponentX(p2.x) : p2.x); }
         } else {
-            if (!isTagArrivalHidden('p1', p1, combatNow())) (p1.shadowFrozenBy ? withCharacterPalette(p1.characterId,visiblePaletteIndex(p1),()=>drawChaosFrozen(p1,p2.x)) : drawFighterWithPalette(p1,p1.getVisualOpponentX ? p1.getVisualOpponentX(p2.x) : p2.x));
-            if (!isTagArrivalHidden('p2', p2, combatNow())) (p2.shadowFrozenBy ? withCharacterPalette(p2.characterId,visiblePaletteIndex(p2),()=>drawChaosFrozen(p2,p1.x)) : drawFighterWithPalette(p2,p2.getVisualOpponentX ? p2.getVisualOpponentX(p1.x) : p1.x));
+            if (!isTagArrivalHidden('p1', p1, combatNow())) (p1.shadowFrozenBy ? drawChaosFrozen(p1,p2.x) : p1.draw(p1.getVisualOpponentX ? p1.getVisualOpponentX(p2.x) : p2.x));
+            if (!isTagArrivalHidden('p2', p2, combatNow())) (p2.shadowFrozenBy ? drawChaosFrozen(p2,p1.x) : p2.draw(p2.getVisualOpponentX ? p2.getVisualOpponentX(p1.x) : p1.x));
         }
         // Tormenta fuera del radio, dibujada por encima del escenario.
-        withCharacterPalette(p1.characterId,visiblePaletteIndex(p1),()=>p1.drawChaosStorm?.());
-        withCharacterPalette(p2.characterId,visiblePaletteIndex(p2),()=>p2.drawChaosStorm?.());
+        p1.drawChaosStorm?.();p2.drawChaosStorm?.();
         drawTrebles();
         drawTrebleBullets();
         drawTagEffects(combatNow());
@@ -794,13 +719,11 @@ function frameDriver(time) {
     if (!tournamentSimulationActive()) gameLoop(time);
     else if (!game.paused && !tournamentSimulationPaused()) {
         const render=!game.quietSimulation;
-        const deadline=performance.now()+(render?12:6);
-        const maxSteps=render?16:12;
+        const deadline=performance.now()+(render?9:5);
         try {
-            for(let i=0;i<maxSteps && tournamentSimulationActive();i++) {
+            for(let i=0;i<(render?6:4) && tournamentSimulationActive();i++) {
                 setSimulatedCombatTime(combatNow()+1000/60);
                 gameLoop(time,render);
-                sampleCharacterLabCombat();
                 if(performance.now()>=deadline) break;
             }
         } catch (error) {

@@ -45,14 +45,11 @@ function backdrop(title, subtitle) {
 
 export function drawModeScreen() {
     backdrop('SONIC VS. MEGA MAN', 'ELIGE CÓMO QUIERES JUGAR');
-    rounded(270, 185, 350, 59, 12, '#152b51', game.modeCursor === 3 ? '#65dbff' : '#6190bf', game.modeCursor === 3 ? 4 : 2);
+    rounded(465, 185, 350, 59, 12, '#152b51', game.modeCursor === 3 ? '#65dbff' : '#6190bf', game.modeCursor === 3 ? 4 : 2);
     ctx.textAlign = 'center';
     ctx.font = '850 23px system-ui';
     ctx.fillStyle = '#fff';
-    ctx.fillText('MODO HISTORIA · CAMPAÑAS', 445, 222);
-    rounded(660,185,350,59,12,'#30204c',game.modeCursor===7?'#efc6ff':'#9f79bc',game.modeCursor===7?4:2);
-    ctx.fillStyle='#f8ebff';
-    ctx.fillText('ATLAS DE ANOMALÍAS',835,222);
+    ctx.fillText('MODO HISTORIA · CAMPAÑAS', 640, 222);
     ctx.textAlign = 'left';
     const options = [
         { x: 170, title: 'CONTRA CPU', lines: ['Rival CPU que adapta su estrategia', 'con golpes, bloqueos y resultados.'], accent: '#28aaff' },
@@ -123,10 +120,7 @@ export function modeOptionAt(x, y) {
         if(x>=490&&x<=790)return 6;
         if(x>=835&&x<=1135)return 5;
     }
-    if (y>=185 && y<=244) {
-        if (x>=270 && x<=620) return 3;
-        if (x>=660 && x<=1010) return 7;
-    }
+    if (x >= 465 && x <= 815 && y >= 185 && y <= 244) return 3;
     if (y>=540 && y<=626) {
         if(x>=170 && x<=615) return 2;
         if(x>=665 && x<=1110) return 4;
