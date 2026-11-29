@@ -13,7 +13,7 @@ const load = name => {
     image.src = 'assets/hud/' + encodeURIComponent(name) + '.png';
     return image;
 };
-const faces = Object.fromEntries(Object.entries(combatPortraitFiles).map(([id,name]) => [id,load(name)]));
+export const combatPortraitImages = Object.fromEntries(Object.entries(combatPortraitFiles).map(([id,name]) => [id,load(name)]));
 const frames = [load('marcoP1'),load('marcoP2')];
 const display = new WeakMap();
 const clamp = value => Math.max(0,Math.min(1,value));
@@ -47,7 +47,7 @@ function plate(x,y,w,h,color,inset) {
 }
 
 function portrait(f,x,y,size,right,unavailable) {
-    const img=faces[f.characterId];
+    const img=combatPortraitImages[f.characterId];
     ctx.save();
     ctx.imageSmoothingEnabled=true;
     if (f.health<=0) { ctx.filter='grayscale(1)'; ctx.globalAlpha=.43; }

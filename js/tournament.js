@@ -1,5 +1,5 @@
-import { balancedTeamSchedule, recordTeamMatch, topTeamLineups } from './team-tournament.js';
-import { combatPortraitFiles } from './combat-hud.js';
+import { balancedTeamSchedule, recordTeamMatch, topTeamLineups } from './team-tournament.js?v=portrait-fallback-1';
+import { combatPortraitFiles } from './combat-hud.js?v=portrait-fallback-1';
 import { game } from './state.js';
 import { GAME_STATE } from './config.js';
 import { combatNow, setSimulatedCombatTime } from './combat-clock.js';

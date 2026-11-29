@@ -21,13 +21,13 @@ import { Bass, Treble } from './bass.js';
 import { startBattle, returnToCharacterSelect, switchTeamFighter, chooseTrainingTeams } from './battle.js?v=palette-system-1';
 import { BusterProjectile, getBusterLevel } from './buster-system.js';
 import { getTouchedWall } from './wall-system.js';
-import { selectionIndexAt, canRandomizeSelection, randomSelectionAt } from './selection.js';
-import { openTournamentMenu, tournamentRunning, tournamentSimulationActive, cancelTournament } from './tournament.js?v=asset-load-1';
+import { selectionIndexAt, canRandomizeSelection, randomSelectionAt } from './selection.js?v=portrait-fallback-1';
+import { openTournamentMenu, tournamentRunning, tournamentSimulationActive, cancelTournament } from './tournament.js?v=portrait-fallback-1';
 import { modeOptionAt, resultActionAt } from './menu-screen.js?v=online-3v3-2';
 import { requestTeamAssist } from './team-assists.js';
 import { handleChaosPuddleKey, handleChaosPuddlePointer } from './chaos.js';
 import { isBattleHelpOpen, toggleBattlePause } from './pause-menu.js?v=knuckles-moves-3';
-import { openCharacterGuide, isCharacterGuideOpen, guideButtonAt } from './character-guide.js';
+import { openCharacterGuide, isCharacterGuideOpen, guideButtonAt } from './character-guide.js?v=portrait-fallback-1';
 import { openOnlineLobby, handleOnlineSelectionKey, releaseOnlineInputs, routeOnlineKey } from './online.js?v=palette-system-1';
 import { getSelectionPalette } from './character-palettes.js?v=palette-exact-4';
 
