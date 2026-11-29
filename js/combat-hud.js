@@ -17,7 +17,7 @@ const faces = Object.fromEntries(Object.entries(files).map(([id,name]) => [id,lo
 const frames = [load('marcoP1'),load('marcoP2')];
 const display = new WeakMap();
 const clamp = value => Math.max(0,Math.min(1,value));
-export const RESERVE_HEAL_PER_SECOND = 2.5;
+export const RESERVE_HEAL_PER_SECOND = 5;
 
 export function tickReserveHealth(now) {
     const elapsed = Math.max(0,now-(game.reserveRecoveryAt ?? now))/1000;
@@ -120,7 +120,7 @@ export function drawCombatHud(now,remaining) {
             else {
                 ctx.font='800 9px system-ui';
                 const status = f.health<=0 ? 'KO' : [
-                    'ASIST. '+(assistReady?'✓':f===assistOnScreen?.reserve?'EN CAMPO':assistWait?Math.ceil(assistWait/1000)+' s':'—'),
+                    'ASIST. '+(assistReady?'✓':assistWait?Math.ceil(assistWait/1000)+' s':'—'),
                     'RELEVO '+(tagReady?'✓':tagWait?Math.ceil(tagWait/1000)+' s':'—')
                 ].join(' · ');
                 const textX = right ? x+20 : x+w-20;
@@ -128,12 +128,6 @@ export function drawCombatHud(now,remaining) {
                 ctx.fillText(status,textX,y+24);
             }
         });
-        if (active.lastStanding) {
-            ctx.textAlign=right?'right':'left';
-            ctx.font='italic 900 13px system-ui';
-            ctx.fillStyle='#ffe588';
-            ctx.fillText('ÚLTIMO EN PIE',right?ctx.canvas.width-38:38,151);
-        }
         const power=active.power || 0, level=Math.floor(power/100), max=active.maxPower||100;
         const visual=display.get(active);
         visual.power=power+(visual.power-power)*Math.exp(-visual.dt/80);

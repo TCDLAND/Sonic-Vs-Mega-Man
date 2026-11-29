@@ -2,8 +2,7 @@ let round = null;
 
 export function beginTournamentDamage(rosters) {
     const fighters = new Map();
-    if (!rosters) { round=null; return; }
-    const sides = { p1: { attacks: [], toolUses: {}, members:{} }, p2: { attacks: [], toolUses: {}, members:{} } };
+    const sides = { p1: { attacks: [], toolUses: {} }, p2: { attacks: [], toolUses: {} } };
     for (const [side, roster] of Object.entries(rosters)) {
         for (const fighter of roster) fighters.set(fighter, side);
     }
@@ -13,17 +12,12 @@ export function beginTournamentDamage(rosters) {
 export function captureTournamentHit(receiver, options, before) {
     if (!round || before <= receiver.health) return;
     const { attacker, attackName = 'Ataque', projectile, basicShot, damageCategory } = options;
-    const side = attacker?.teamAssistSide ?? round.fighters.get(attacker);
-    const targetSide = receiver.teamAssistSide ?? round.fighters.get(receiver);
+    const side = round.fighters.get(attacker);
+    const targetSide = round.fighters.get(receiver);
     if (!side || !targetSide || side === targetSide) return;
 
     const category = damageCategory ?? (projectile || basicShot ? 'proyectiles' : 'otros');
-    const fighter = attacker.assistRun?.reserve.characterId ?? attacker.tournamentAssistOwner ?? attacker.characterId;
-    const targetId = receiver.assistRun?.reserve.characterId ?? receiver.characterId;
-    const dealt = before-receiver.health;
-    addMemberStat(side,fighter,attacker.teamAssistSide?'assistDamage':'activeDamage',dealt);
-    addMemberStat(targetSide,targetId,receiver.teamAssistSide?'assistDamageTaken':'activeDamageTaken',dealt);
-    if (receiver.health===0) addMemberStat(side,fighter,'knockouts',1);
+    const fighter = attacker.characterId;
     const key = JSON.stringify([side, fighter, category, attackName]);
     let hit = round.attacks.get(key);
     if (!hit) {
@@ -74,25 +68,4 @@ export function addWinDamage(row, attacks, finishingHit) {
     }
     const [category] = ranking[0];
     row.winsLedBy[category] = (row.winsLedBy[category] ?? 0) + 1;
-}
-
-function addMemberStat(side,id,key,value) {
-    const members=round?.sides[side]?.members;
-    if (!members || !id) return;
-    const row=members[id] ??= {};
-    row[key]=(row[key]??0)+value;
-}
-
-export function captureAssistStat(side,id,key) { addMemberStat(side,id,key,1); }
-
-export function captureTeamTick(game,now) {
-    if (!round || !game.teamFighters) return;
-    const elapsed=round.lastTick==null?0:Math.min(100,Math.max(0,now-round.lastTick));
-    round.lastTick=now;
-    for (const side of ['p1','p2']) {
-        const f=game[side];
-        if (f?.health>0) addMemberStat(side,f.characterId,'activeMs',elapsed);
-        if (f?.lastStanding && round.sides[side].members[f.characterId] && !round.sides[side].members[f.characterId].lastStanding)
-            round.sides[side].members[f.characterId].lastStanding={...f.lastStanding};
-    }
 }

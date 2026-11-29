@@ -9,7 +9,7 @@ import { heatSpriteFrame, warmHeatSprite } from './heat-sprites.js';
 import { drawRobotFrame } from './robot-sprites.js';
 
 const names = { cut: 'Cut Man', guts: 'Guts Man', heat: 'Heat Man' };
-export const MET_SCALE=2.35;
+export const MET_SCALE=3.15;
 export const storyRobotBodies = { cut: { scale: 136 / 51, width: 103, height: 136 }, guts: { scale: 170 / 69, width: 164, height: 170 }, heat: { scale: 144 / 51, width: 110, height: 144 } };
 const contactMoves = {
     slam: { name: 'Sacudida', damage: 16, range: 225, grounded: true },
@@ -142,8 +142,7 @@ export class StoryRobot extends PrototypeFighter {
         const elapsed = time - this.attackAt;
         const movingAttack = this.released && elapsed < this.windup + (this.move === 'shoulder' ? 580 : 420) && movement[this.move];
         const walkingSpeed = this.speed;
-        const cutterAway=this.robotId==='cut' && this.cutProjectile?.active;
-        const committed = heatLocked || (!cutterAway && elapsed < this.windup + 460);
+        const committed = heatLocked || elapsed < this.windup + 460;
         if (committed) {
             this.keys[this.controls.jump] = false;
             this.keys[this.controls.crouch] = false;
@@ -334,16 +333,10 @@ export class StoryRobot extends PrototypeFighter {
     }
 
     updateMets(now) {
-        const target = this === game.p1 ? game.p2 : game.p1;
-        if (!target) return;
+        const target = game.p1;
         this.mets = this.mets.filter(met => now - met.born < 12500);
         for (const met of this.mets) {
             const dx = target.x + target.width / 2 - met.x;
-            if (Math.abs(dx)<38 && target.getCurrentY()+target.getCurrentHeight()>this.feetY-42) {
-                met.born=-Infinity;
-                dealDamage(target,5,{attacker:this,attackName:'Explosión Met',impactX:met.x,wind:'stormFx'});
-                continue;
-            }
             met.direction = Math.sign(dx) || 1;
             const elapsed = now - met.phaseAt;
             if (met.phase === 'walk') {
@@ -538,7 +531,7 @@ export class StoryRobot extends PrototypeFighter {
             hp: naturalRock ? 20 : undefined,
             owner, x: options.x ?? originX - width / 2, y: options.y ?? originY,
             width, height, vx: options.rain ? 0 : direction * speed, vy: id === 'guts' ? -8 - speed * .2 : id === 'heat' && !fireball ? -6 - speed * .24 : 0,
-            age: 0, active: true, returnsToOwner: id === 'cut', hitFighters: id === 'cut' || naturalRock ? new WeakSet() : undefined,
+            age: 0, active: true, hitFighters: id === 'cut' || naturalRock ? new WeakSet() : undefined,
             damage: id === 'guts' ? (this.move === 'doubleRock' ? 10 : 14) : wide || fireball ? 13 : 9,
             element: id === 'heat' ? 'fire' : undefined,
             type: options.returnedFire ? 'Fuego devuelto' : options.concrete ? 'Concrete devuelto' : options.rain ? 'Lluvia de fuego' : wide ? 'Rolling Cutter amplio' : fireball ? 'Bola de fuego' : { cut: 'Rolling Cutter', guts: 'Roca', heat: 'Fuego rasante' }[id],
@@ -738,7 +731,7 @@ export class StoryRobot extends PrototypeFighter {
                 return;
             }
         }
-        const cutRunning = id === 'cut' && (elapsed >= this.windup + 460 || (this.cutProjectile && !this.cutProjectile.returned)) && this.isGrounded && Math.abs(this.vx) > 1;
+        const cutRunning = id === 'cut' && (elapsed >= this.windup + 460 || this.cutProjectile?.active) && this.isGrounded && Math.abs(this.vx) > 1;
         if (cutRunning) {
             this.cutRunSince ??= now;
             const cutterAway = Boolean(this.cutProjectile?.active);

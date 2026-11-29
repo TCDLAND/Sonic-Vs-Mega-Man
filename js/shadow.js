@@ -459,15 +459,7 @@ export class Shadow extends PrototypeFighter {
     const hit=target?opaqueFramesOverlap(mine,target,region,1):
       opaqueRegionInRect(mine,region||{x:0,y:0,w:1,h:1},
         {x:receiver.x,y:receiver.getCurrentY(),w:receiver.width,h:receiver.getCurrentHeight()},1);
-    // La asistencia usa el alcance del golpe durante sus mismos cuadros activos.
-    // El pixel de color del guante puede quedar por detrás del pivote tras el TP.
-    const dir=this.facingDirection||1;
-    const gap=(receiver.x+receiver.width/2-this.x-this.width/2)*dir;
-    const reach=(this.width+receiver.width)/2 + (this.shadowCombo==='chop'?28:37);
-    const inAssistReach=this.assistRun?.phase==='attack' && gap>0 && gap<=reach &&
-      this.getCurrentY()<receiver.getCurrentY()+receiver.getCurrentHeight() &&
-      receiver.getCurrentY()<this.getCurrentY()+this.getCurrentHeight();
-    if(!hit&&!inAssistReach)return;
+    if(!hit)return;
     this.shadowComboHit=true;
     const damage=this.shadowCombo==='chop'?5:this.shadowCombo==='kick'?6:9;
     const frozen=receiver.shadowFrozenBy===this;
@@ -673,8 +665,7 @@ ctx.strokeStyle='#cba4ff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(centerX,center
         if(rival){
           // Detras del rival: lado opuesto a donde mira, no lado fijo del mapa.
           const side=this.x<rival.x?1:-1;
-          const gap=this.assistRun?4:24;
-          const left=rival.x-this.width-gap,right=rival.x+rival.width+gap;
+          const left=rival.x-this.width-24,right=rival.x+rival.width+24;
           const min=HIGHWAY_WALLS[0].x,max=HIGHWAY_WALLS[1].x-this.width;
           const desired=side>0?right:left;
           this.x=Math.max(min,Math.min(max,desired<min||desired>max?(side>0?left:right):desired));

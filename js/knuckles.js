@@ -81,8 +81,7 @@ export class Knuckles extends PrototypeFighter {
  }
  interceptIncomingHit(damage,options){
   const key=this.kAction,age=combatNow()-this.kAnimStart;
-  if(this.assistPhysicalCounter && options.projectile)return false;
-  if(!options.attacker||(!this.assistPhysicalCounter && (age<35||age>210))||this.isHitstunned())return false;
+  if(!options.attacker||age<35||age>210||this.isHitstunned())return false;
   if(key==='lowCounter'&&(options.projectile||options.element||
    /saber|sword|espada|blade|cuchilla|roca|bomba|bomb|martillo|escudo|concrete|cutter/i.test(options.attackName??'')))return false;
   if(!['lowCounter','parry'].includes(key))return false;
@@ -153,7 +152,7 @@ export class Knuckles extends PrototypeFighter {
    this.fistWaves=this.fistWaves.filter(w=>w.x>-240&&w.x<worldWidth+240);
    for(const wave of this.fistWaves)if(now>=wave.at)wave.x+=wave.dir*21;
   }
-  if(this.kAction){const [n,ms]=this._actionTiming();this.vx=0;this.kFrame=Math.min(n-1,Math.floor((now-this.kAnimStart)/ms));if(now-this.kAnimStart>=(this.assistPhysicalCounter&&this.kAction==='parry'?740:n*ms)){if(this.kAction==='autoCounter'&&!this.isHitstunned()){this.startParryTaunt();}else{if(this.kAction==='grab2'&&this.grabTarget)this.cancelSecondGrab();this.kAction=null;this.kFrame=0;this.kHit=false;this.grabTarget=null;this.grabConnected=false;this.grabThrown=false;this.facingLocked=false;}}}
+  if(this.kAction){const [n,ms]=this._actionTiming();this.vx=0;this.kFrame=Math.min(n-1,Math.floor((now-this.kAnimStart)/ms));if(now-this.kAnimStart>=n*ms){if(this.kAction==='autoCounter'&&!this.isHitstunned()){this.startParryTaunt();}else{if(this.kAction==='grab2'&&this.grabTarget)this.cancelSecondGrab();this.kAction=null;this.kFrame=0;this.kHit=false;this.grabTarget=null;this.grabConnected=false;this.grabThrown=false;this.facingLocked=false;}}}
   // Planeo v2: un poco mas rapido horizontalmente y bastante mas sustentado.
   // Recorre el ancho jugable en ~3.5 s y pierde ~1/3 de la altura jugable en ese trayecto.
   if(this.airMobilityLocked){this.glide=false;this.glideAttack=false;this.wallClingK=false;this.wallSideK=null;}

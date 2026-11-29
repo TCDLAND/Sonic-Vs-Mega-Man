@@ -20,13 +20,13 @@ export function emitWind(key,x,y,dir=1,scale=1,alpha=.7,ms=32) {
 }
 export function impactWind(receiver,damage,options,guarded) {
     const {attacker,projectile,hitRect,wind}=options;
-    if (!attacker || damage<=0 || wind===false || (!wind && damage<7)) return;
+    if (!attacker || damage<=0 || wind===false || (!wind && (projectile || damage<8))) return;
     const x=receiver.x+receiver.width/2;
     const dir=x>=attacker.x+(attacker.width||0)/2?1:-1;
     const y=hitRect?Math.max(receiver.y+28,Math.min(receiver.y+receiver.height,hitRect.y+hitRect.h*.65))
         :receiver.y+receiver.height*.75;
     emitWind(wind||(guarded?'arc':damage>=16?'stormFx':'balletFx'),x-dir*22,y,dir,
-        Math.min(2.05,1.0+damage/19),guarded?.48:projectile?.42:.69);
+        Math.min(2.05,1.0+damage/19),guarded?.35:.57);
 }
 export function drawWind(ctx,cameraX) {
     const now=combatNow();

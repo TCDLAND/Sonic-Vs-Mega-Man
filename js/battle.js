@@ -108,7 +108,7 @@ export function startBattle(storyMatch) {
         game.teamPaletteRosters = [[], []];
     }
     game.isolateCpu=Boolean(storyMatch?.isolateCpu);
-    const teamMatch = game.mode === 'ai' || game.mode === 'team' || Boolean(storyMatch?.rosters?.some(roster=>roster.length>1)) || (game.mode==='online' && game.teamRosters?.every(roster=>roster.length===3));
+    const teamMatch = game.mode === 'ai' || game.mode === 'team' || Boolean(storyMatch) || (game.mode==='online' && game.teamRosters?.every(roster=>roster.length===3));
     const rosters = storyMatch?.rosters ?? game.teamRosters;
     if (teamMatch && rosters) {
         if (storyMatch?.rosters) game.teamPaletteRosters = storyMatch.paletteRosters ?? rosters.map(roster=>roster.map(()=>0));
@@ -118,8 +118,8 @@ export function startBattle(storyMatch) {
     game.tagRequests = { p1: false, p2: false };
     game.tagCooldowns = { p1: 0, p2: 0 };
     game.tagEffects = [];
-    const p1Char = storyMatch?.rosters?.[0]?.[0] ?? (teamMatch ? rosters[0][0] : game.characterSelection.chars[game.characterSelection.p1Index]);
-    const p2Char = storyMatch?.rosters?.[1]?.[0] ?? (teamMatch ? rosters[1][0] : game.characterSelection.chars[game.characterSelection.p2Index]);
+    const p1Char = teamMatch ? rosters[0][0] : game.characterSelection.chars[game.characterSelection.p1Index];
+    const p2Char = teamMatch ? rosters[1][0] : game.characterSelection.chars[game.characterSelection.p2Index];
 
     const p1Controls = {
         left: 'KeyA', right: 'KeyD', jump: 'KeyW', crouch: 'KeyS',

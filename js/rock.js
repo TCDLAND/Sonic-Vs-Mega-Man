@@ -70,7 +70,7 @@ export function rollingCutterScale(fighter) { return fighter.height / 48; }
 
 export class RollingCutter{
  constructor(owner,arc='lower'){
-  this.owner=owner;this.type='rolling-cutter';this.returnsToOwner=true;this.damage=10;this.projectileForce=5;this.active=true;
+  this.owner=owner;this.type='rolling-cutter';this.damage=10;this.projectileForce=5;this.active=true;
   this.hitFighters=new WeakSet();
   this.direction=owner.facingDirection||1;this.arc=arc;this.scale=rollingCutterScale(owner);this.width=32*this.scale;this.height=16*this.scale;
   const rockFrame=owner._frameFor?.('cutshot',1),localX=11,localY=23,localW=21;
