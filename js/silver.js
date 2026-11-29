@@ -268,7 +268,7 @@ export class Silver extends PrototypeFighter {
         return shot.x+shot.width > x-66 && shot.x < x+66 && shot.y+shot.height > y-128 && shot.y<y-14;
     }
 
-    interceptSilverShot(shot, assist=null) {
+    interceptSilverShot(shot, assist=null, ally=null) {
         if (!shot.active || this.shadowFrozenBy || this.health<=0 || !this.fieldIntersects(shot,assist)) return false;
         const move=assist??this.robotMove;
         if (!assist && move?.spec.key!=='field') return false;
@@ -281,8 +281,10 @@ export class Silver extends PrototypeFighter {
         if (!kind || (assist && kind!=='energy')) return false;
         shot.active=false;
         if (kind==='energy') {
-            const heal=Math.max(0,Math.min(this.maxHealth-this.health,shot.damage*.20));
-            this.health+=heal;
+            const recipient=ally && ally.health<ally.maxHealth ? ally : this;
+            const heal=Math.max(0,Math.min(recipient.maxHealth-recipient.health,shot.damage*.20));
+            recipient.health+=heal;
+            recipient.recoverableHealth=Math.min(recipient.recoverableHealth??0,recipient.maxHealth-recipient.health);
             if (heal>0) this.addPower(heal*.24);
         } else {
             if (this.caught.length>=(this.superSilver?3:2)) { shot.active=true;return false; }

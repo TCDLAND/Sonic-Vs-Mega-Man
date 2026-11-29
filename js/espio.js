@@ -88,7 +88,7 @@ export class Espio extends Fighter {
         shot.vx *= -2;
         if (Number.isFinite(shot.vy)) shot.vy *= -2;
         shot.direction = Math.sign(shot.vx) || -(shot.direction || 1);
-        shot.hitFighters?.clear();
+        if (shot.hitFighters) shot.hitFighters = new WeakSet();
         return true;
     }
 

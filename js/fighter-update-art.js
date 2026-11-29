@@ -1,10 +1,8 @@
+import { lazyGameImages } from './game-images.js';
 import { updateFrames } from './fighter-update-frames.js';
 
-const images = Object.fromEntries(Object.keys(updateFrames).map(sheet => {
-    const image = new Image();
-    image.src = 'assets/images/fighter-update/' + sheet + '.png';
-    return [sheet, image];
-}));
+const images = lazyGameImages(Object.fromEntries(Object.keys(updateFrames)
+    .map(sheet=>[sheet,'assets/images/fighter-update/'+sheet+'.png'])));
 
 export function updatedCells(sheet, key) {
     return updateFrames[sheet][key].map(([sx, sy, sw, sh]) => ({ img: images[sheet], sx, sy, sw, sh }));

@@ -1,5 +1,6 @@
 // Pantalla de selección provisional: los retratos finales se pueden sustituir
 // por iconos dedicados cuando estén listos.
+import { combatPortraitImages } from './combat-hud.js?v=portrait-fallback-1';
 import { ctx, game } from './state.js';
 import { robotFrame, drawRobotFrame } from './robot-sprites.js';
 import { animationsFor } from './animation-catalog.js';
@@ -37,7 +38,7 @@ function drawSelectionIdle(entry,x,feet,maxWidth,maxHeight,player) {
     const frame=entry.id==='espio'
         ? updatedFrame('espio-kingnoel','idle',Math.floor(now/135),0,0,1,dir)
         : idle?.frame(Math.floor(now/Math.max(100,idle.ms))%idle.count);
-    if (!frame) return false;
+    if (!frame?.img?.complete || !frame.img.naturalWidth) return false;
     const scale=Math.min(maxWidth/frame.dw,maxHeight/frame.dh);
     drawRobotFrame(ctx,{...frame,flipX:entry.id==='espio'?frame.flipX:frame.flipX!==(player===2),
         dx:x-frame.dw*scale/2,dy:feet-frame.dh*scale,dw:frame.dw*scale,dh:frame.dh*scale});
@@ -53,8 +54,18 @@ function drawAtlasPortrait(entry, image, x, feet, scale, player) {
 for (const entry of roster) {
     if (!entry.sprite && !entry.portrait) continue;
     const image = new Image();
+    image.fetchPriority = 'high';
     image.src = entry.portrait ?? `assets/images/${entry.sprite}`;
     portraitImages.set(entry.id, image);
+}
+
+function drawBackupPortrait(entry,x,y,w,h) {
+    const image=combatPortraitImages[entry.id];
+    if (!image?.complete || !image.naturalWidth) return false;
+    const scale=Math.min(w/image.naturalWidth,h/image.naturalHeight);
+    const width=image.naturalWidth*scale,height=image.naturalHeight*scale;
+    ctx.drawImage(image,x+(w-width)/2,y+(h-height)/2,width,height);
+    return true;
 }
 
 const W = 1280;
@@ -189,7 +200,7 @@ function drawPortrait(entry, x, y, w, h, accent, player, confirmed) {
         if (flip) { ctx.translate(dx + dw, 0); ctx.scale(-1, 1); ctx.drawImage(img, frame * frameW, entry.sourceY ?? 0, frameW, frameH, 0, dy, dw, dh); }
         else ctx.drawImage(img, frame * frameW, entry.sourceY ?? 0, frameW, frameH, dx, dy, dw, dh);
         ctx.restore();
-    } else if (!hasIdle) {
+    } else if (!hasIdle && !drawBackupPortrait(entry,x+14,y+18,w-28,h-76)) {
         ctx.save();
         ctx.globalAlpha = .92;
         ctx.fillStyle = accent;
@@ -274,7 +285,7 @@ function drawGrid(selectedIndex, x, accent, confirmed, player) {
             if (flip) { ctx.translate(dx + dw, 0); ctx.scale(-1, 1); ctx.drawImage(image, frame * fw, entry.sourceY ?? 0, fw, fh, 0, dy, dw, dh); }
             else ctx.drawImage(image, frame * fw, entry.sourceY ?? 0, fw, fh, dx, dy, dw, dh);
             ctx.restore();
-        } else if (!hasIdle) {
+        } else if (!hasIdle && !drawBackupPortrait(entry,cx+4,cy+2,CARD_W-8,39)) {
             ctx.fillStyle = entry.color;
             ctx.font = '900 25px system-ui, sans-serif';
             ctx.textAlign = 'center';

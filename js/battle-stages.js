@@ -11,14 +11,23 @@ const definitions = [
 ];
 
 export const battleStages = definitions.map(([id, label, src, track]) => {
-    const image = new Image();
-    image.src = src;
+    let image;
     const floor=id==='emerald-zone'?634:id==='altar'?652:id==='death-egg'?607:undefined;
     const platforms=id==='death-egg'?[
         {x:245,end:680,y:321},{x:1880,end:2315,y:321},
         {x:0,end:280,y:402},{x:2280,end:2560,y:402}
     ]:[];
-    return { id, label, image, track, floor, platforms };
+    return {
+        id, label, src, track, floor, platforms,
+        get image() {
+            if (!image) {
+                image=new Image();
+                image.fetchPriority='high';
+                image.src=src;
+            }
+            return image;
+        }
+    };
 });
 
 export const DEFAULT_ROUND_SECONDS = 99;
@@ -61,7 +70,10 @@ export function chooseBattleStage(game, start, cancel) {
     const items = battleStages.map(stage => {
         const button = document.createElement('button');
         button.type = 'button';
-        const image = stage.image.cloneNode();
+        const image = new Image();
+        image.loading='lazy';
+        image.decoding='async';
+        image.src=stage.src;
         image.alt = '';
         button.append(image, stage.label);
         button.addEventListener('focus', () => music.play(stage.track));

@@ -23,7 +23,7 @@ bassIntro.src = "assets/images/BassIntro.png";
 export const bassIdle = new Image();
 bassIdle.src = "assets/images/BassIdle.png";
 export const bassShootHor = new Image();
-bassShootHor.src = "assets/images/BassShootHor.png";
+bassShootHor.src = "assets/images/BassshootHor.png";
 export const bassShootDiaAbajo = new Image();
 bassShootDiaAbajo.src = "assets/images/BassShootDiaAbajo.png";
 export const bassShootDiaArriba = new Image();
@@ -39,7 +39,7 @@ bassHurtHard.src = "assets/images/BassHurtHard.png";
 export const bassDash = new Image();
 bassDash.src = "assets/images/BassDash.png";
 export const bassCaminar = new Image();
-bassCaminar.src = "assets/images/BassCaminar.png";
+bassCaminar.src = "assets/images/BASSCAMINAR.png";
 
 // ========================================
 // BASS - hojas VIEJAS (para balas)
@@ -55,7 +55,7 @@ bassSprite3.src = "assets/images/bass_sheet3.png";
 // TREBLE - hojas nuevas
 // ========================================
 export const trebleIntro = new Image();
-trebleIntro.src = "assets/images/TrebleIntro.png";
+trebleIntro.src = "assets/images/Trebleintro.png";
 export const trebleIdle = new Image();
 trebleIdle.src = "assets/images/TrebleIdle.png";
 export const trebleCaminar = new Image();
@@ -77,13 +77,13 @@ export const trebleSprite1 = bassSprite3;
 // PROYECTILES
 // ========================================
 export const kunaiImage = new Image();
-kunaiImage.src = "assets/images/kunai.png";
+kunaiImage.src = "assets/images/Kunai.png";
 
 export const shurikenImages = [new Image(), new Image(), new Image(), new Image()];
-shurikenImages[0].src = "assets/images/shuriken1.png";
-shurikenImages[1].src = "assets/images/shuriken2.png";
-shurikenImages[2].src = "assets/images/shuriken3.png";
-shurikenImages[3].src = "assets/images/shuriken4.png";
+shurikenImages[0].src = "assets/images/Shuriken1.png";
+shurikenImages[1].src = "assets/images/Shuriken2.png";
+shurikenImages[2].src = "assets/images/Shuriken3.png";
+shurikenImages[3].src = "assets/images/Shuriken4.png";
 
 // ========================================
 // AUDIOS

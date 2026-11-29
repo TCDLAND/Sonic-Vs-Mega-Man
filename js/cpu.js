@@ -1,4 +1,5 @@
 import { HIGHWAY_WALLS } from './wall-system.js';
+import { ASSIST_CATEGORIES } from './team-tournament.js';
 import { matchupFor } from './matchup-plans.js';
 import { requestTeamAssist, teamAssistSlots } from './team-assists.js';
 import { startSonicMove } from './sonic-battle-kit.js';
@@ -916,7 +917,16 @@ export class CpuFighter {
         if (side && game.teamFighters && distance>138 && distance<340 && !cpu.isBusy() &&
             now>=(this.nextTeamCall??0) && (player.isBusy()||player.isGuarding)) {
             this.nextTeamCall=now+900;
-            if (requestTeamAssist(side,0)||requestTeamAssist(side,1)) this.recordAction('team_assist');
+            const preferences=player.lastGuardImpact?.blocked || player.isGuarding
+                ? ['presión','ofensiva'] : !player.isGrounded
+                ? ['intercepción','ofensiva'] : ['ofensiva','intercepción'];
+            const rank=id=>{
+                const index=preferences.indexOf(ASSIST_CATEGORIES[id]);
+                return index<0?preferences.length:index;
+            };
+            const slots=teamAssistSlots(side).map((fighter,slot)=>({slot,rank:rank(fighter.characterId)}));
+            slots.sort((a,b)=>a.rank-b.rank);
+            if (slots.some(({slot})=>requestTeamAssist(side,slot))) this.recordAction('team_assist');
         }
         if (player.characterId==='eggman' && this.interceptEggman(player,cpu,distance,towardRight,now)) return;
         if (cpu.characterId==='megaman-zero') {

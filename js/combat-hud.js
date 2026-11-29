@@ -2,22 +2,22 @@ import { deviceFor, usingXbox } from './input-labels.js';
 import { canAssist } from './team-assists.js';
 import { ctx, game } from './state.js';
 
-const files = {
+export const combatPortraitFiles = Object.freeze({
     rock:'Mega Man', protoman:'Proto Man', 'metal-sonic':'Metal Sonic', 'megaman-zero':'MMZero',
     zero:'zero', x:'X', sonic:'Sonic', shadow:'Shadow', silver:'Silver', bass:'Bass',
     emerl:'Emerl', espio:'Espio', knuckles:'Knuckles', eggman:'Eggman', chaos:'Chaos', tails:'Tails', wily:'Wily'
-};
+});
 const leftFacing = new Set(['silver','zero','emerl','megaman-zero']);
 const load = name => {
     const image = new Image();
     image.src = 'assets/hud/' + encodeURIComponent(name) + '.png';
     return image;
 };
-const faces = Object.fromEntries(Object.entries(files).map(([id,name]) => [id,load(name)]));
+export const combatPortraitImages = Object.fromEntries(Object.entries(combatPortraitFiles).map(([id,name]) => [id,load(name)]));
 const frames = [load('marcoP1'),load('marcoP2')];
 const display = new WeakMap();
 const clamp = value => Math.max(0,Math.min(1,value));
-export const RESERVE_HEAL_PER_SECOND = 5;
+export const RESERVE_HEAL_PER_SECOND = 2.5;
 
 export function tickReserveHealth(now) {
     const elapsed = Math.max(0,now-(game.reserveRecoveryAt ?? now))/1000;
@@ -47,7 +47,7 @@ function plate(x,y,w,h,color,inset) {
 }
 
 function portrait(f,x,y,size,right,unavailable) {
-    const img=faces[f.characterId];
+    const img=combatPortraitImages[f.characterId];
     ctx.save();
     ctx.imageSmoothingEnabled=true;
     if (f.health<=0) { ctx.filter='grayscale(1)'; ctx.globalAlpha=.43; }
@@ -120,7 +120,7 @@ export function drawCombatHud(now,remaining) {
             else {
                 ctx.font='800 9px system-ui';
                 const status = f.health<=0 ? 'KO' : [
-                    'ASIST. '+(assistReady?'✓':assistWait?Math.ceil(assistWait/1000)+' s':'—'),
+                    'ASIST. '+(assistReady?'✓':f===assistOnScreen?.reserve?'EN CAMPO':assistWait?Math.ceil(assistWait/1000)+' s':'—'),
                     'RELEVO '+(tagReady?'✓':tagWait?Math.ceil(tagWait/1000)+' s':'—')
                 ].join(' · ');
                 const textX = right ? x+20 : x+w-20;
@@ -128,6 +128,12 @@ export function drawCombatHud(now,remaining) {
                 ctx.fillText(status,textX,y+24);
             }
         });
+        if (active.lastStanding) {
+            ctx.textAlign=right?'right':'left';
+            ctx.font='italic 900 13px system-ui';
+            ctx.fillStyle='#ffe588';
+            ctx.fillText('ÚLTIMO EN PIE',right?ctx.canvas.width-38:38,151);
+        }
         const power=active.power || 0, level=Math.floor(power/100), max=active.maxPower||100;
         const visual=display.get(active);
         visual.power=power+(visual.power-power)*Math.exp(-visual.dt/80);

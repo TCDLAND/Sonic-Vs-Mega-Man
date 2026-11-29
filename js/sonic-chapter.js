@@ -1,3 +1,4 @@
+import { lazyGameImages } from './game-images.js';
 import { sonicChapterLines } from './sonic-chapter-lines.js';
 import { SONIC_SHEETS } from './sonic.js';
 import { tailsFrame } from './tails-sprites.js';
@@ -9,11 +10,10 @@ import { GAME_STATE } from './config.js';
 import { combatNow } from './combat-clock.js';
 
 const folder = 'assets/story/sonic/';
-const load = src => { const img = new Image(); img.src = src; return img; };
-export const chapterBackgrounds = Object.fromEntries([
+export const chapterBackgrounds = lazyGameImages(Object.fromEntries([
     ['altar', folder + 'altar-vacio.png'], ['eggmanEntry', 'assets/Fondos/instalaciones de Eggman.png'],
     ['shelter', 'assets/Fondos/Gimme Shelter.png'], ['deathEgg', 'assets/Fondos/Death Egg Arena.png'], ['deathEggDark', folder + 'death-egg-capsula-apagada.png']
-].map(([id, src]) => [id, load(src)]));
+]));
 
 export const chapterPortraits = Object.fromEntries(
     Object.entries({ sonic:'Sonic', knuckles:'Knuckles', tails:'Tails', eggman:'Eggman', metal:'Metal Sonic', tikal:'Tikal' })
@@ -51,16 +51,16 @@ export const dimensionalRegions = [
     ['solaris','End of the World / Solaris'], ['moon','Luna']
 ];
 
-const art = {
-    sonic: load('assets/images/sonic/' + SONIC_SHEETS.idle[0]),
-    run: load('assets/images/sonic/' + SONIC_SHEETS.run[0]),
-    jump: load('assets/images/sonic/' + SONIC_SHEETS.jump[0]),
-    knuckles: load('assets/images/knuckles_idle.png'),
-    knucklesRun: load('assets/images/knuckles_run.png'),
-    eggman: load(folder + 'eggman.png'), tikal: load(folder + 'tikal.png'),
-    master: load(folder + 'master-green.png'), chaos: load(folder + 'chaos-green.png'),
-    met: load('assets/images/story-robots/met.png')
-};
+const art = lazyGameImages({
+    sonic: 'assets/images/sonic/' + SONIC_SHEETS.idle[0],
+    run: 'assets/images/sonic/' + SONIC_SHEETS.run[0],
+    jump: 'assets/images/sonic/' + SONIC_SHEETS.jump[0],
+    knuckles: 'assets/images/knuckles_idle.png',
+    knucklesRun: 'assets/images/knuckles_run.png',
+    eggman: folder + 'eggman.png', tikal: folder + 'tikal.png',
+    master: folder + 'master-green.png', chaos: folder + 'chaos-green.png',
+    met: 'assets/images/story-robots/met.png'
+});
 
 function frame(c, key, sx, sy, sw, sh, x, y, scale, face = 1, alpha = 1) {
     const img = art[key];

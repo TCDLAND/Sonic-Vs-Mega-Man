@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mega Man vs Sonic - Juego de Peleas</title>
-    <link rel="stylesheet" href="style.css?v=simultaneous-1">
+    <link rel="stylesheet" href="style.css?v=atlas-profile-1">
 </head>
 <body>
 
@@ -15,9 +15,47 @@
     <audio id="bgMusic" preload="none"></audio>
 
     <!-- Señalización WebRTC gratuita de PeerJS para salas de prueba -->
-    <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+    <script async src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 
     <!-- IMPORTANTE: type="module" para que funcionen los imports -->
-    <script type="module" src="js/main.js?v=character-lab-render-5"></script>
+    <script type="importmap">
+        {
+          "imports": {
+            "./js/fighter-update-art.js": "./js/fighter-update-art.js?v=atlas-profile-1",
+            "./js/silver.js": "./js/silver.js?v=atlas-profile-1",
+            "./js/megaman-zero.js": "./js/megaman-zero.js?v=atlas-profile-1",
+            "./js/story-robot.js": "./js/story-robot.js?v=atlas-profile-1",
+            "./js/rock.js": "./js/rock.js?v=atlas-profile-1",
+            "./js/knuckles.js?v=knuckles-moves-3": "./js/knuckles.js?v=atlas-profile-1",
+            "./js/shadow.js": "./js/shadow.js?v=atlas-profile-1",
+            "./js/assets.js": "./js/assets.js?v=atlas-profile-1",
+            "./js/tournament-damage.js": "./js/tournament-damage.js?v=atlas-profile-1",
+            "./js/robot-combat.js": "./js/robot-combat.js?v=atlas-profile-1",
+            "./js/combat-system.js": "./js/combat-system.js?v=atlas-profile-1",
+            "./js/battle-stages.js": "./js/battle-stages.js?v=atlas-profile-1",
+            "./js/team-assists.js": "./js/team-assists.js?v=atlas-profile-1",
+            "./js/wind-effects.js": "./js/wind-effects.js?v=atlas-profile-1",
+            "./js/espio.js": "./js/espio.js?v=atlas-profile-1",
+            "./js/wily.js": "./js/wily.js?v=atlas-profile-1",
+            "./js/cpu.js?v=team3-2": "./js/cpu.js?v=atlas-profile-1",
+            "./js/selection.js?v=portrait-fallback-1": "./js/selection.js?v=atlas-profile-1",
+            "./js/team-tournament.js": "./js/team-tournament.js?v=atlas-profile-1",
+            "./js/game-images.js": "./js/game-images.js?v=atlas-profile-1",
+            "./js/story-platform.js": "./js/story-platform.js?v=atlas-profile-1",
+            "./js/story-mode.js": "./js/story-mode.js?v=atlas-profile-1",
+            "./js/sonic-chapter.js": "./js/sonic-chapter.js?v=atlas-profile-1",
+            "./js/battle.js?v=palette-system-1": "./js/battle.js?v=atlas-profile-1",
+            "./js/tournament.js?v=atlas-profile-1": "./js/tournament.js?v=atlas-profile-1",
+            "./js/menu-screen.js?v=atlas-menu-1": "./js/menu-screen.js?v=atlas-profile-1",
+            "./js/character-guide.js?v=portrait-fallback-1": "./js/character-guide.js?v=atlas-profile-1",
+            "./js/combat-hud.js?v=portrait-fallback-1": "./js/combat-hud.js?v=atlas-profile-1",
+            "./js/input.js?v=atlas-profile-1": "./js/input.js?v=atlas-profile-1",
+            "./js/collisions.js": "./js/collisions.js?v=atlas-profile-1",
+            "./js/team-tournament.js?v=portrait-fallback-1": "./js/team-tournament.js?v=atlas-profile-1",
+            "./js/rift-events.js": "./js/rift-events.js?v=atlas-profile-1"
+          }
+        }
+    </script>
+    <script type="module" src="js/main.js?v=atlas-profile-1"></script>
 </body>
 </html>
