@@ -29,7 +29,7 @@ export class Fighter {
         this.speed = 6;
         this.dashSpeed = this.speed * 4;
         this.gravity = 0.6;
-        this.jumpForce = -16;
+        this.jumpForce = -14;
         this.isGrounded = true;
 
         this.controls = controls;
@@ -441,53 +441,34 @@ export class Fighter {
 
         if (this.isHeavyActive) {
             this.vx = 0;
-            if (this.heavyExtendWindow > 0) {
-                this.heavyExtendWindow--;
-                if (this.heavyExtendWindow === 0 && this.heavyCanExtend &&
-                    (this.heavyFrame === 2 || this.heavyFrame === 3)) {
-                    // Hold the hit pose for one short follow-up window. If the
-                    // player does not press again, finish instead of looping
-                    // this damage frame indefinitely.
+            this.heavyTimer++;
+            if (this.heavyExtendWindow > 0) this.heavyExtendWindow--;
+
+            const durations = [0, 8, 8, 8, 14];
+            const dur = durations[this.heavyFrame] || 8;
+
+            if (this.heavyTimer >= dur) {
+                this.heavyTimer = 0;
+                this.heavyHitDone = false;
+
+                if (this.heavyFrame === 1) this.heavyFrame = 2;
+                else if (this.heavyFrame === 2) {
+                    if (this.heavyCanExtend) {
+                        this.heavyExtendWindow = 20;
+                        this.heavyTimer = 0;
+                    } else {
+                        this.isHeavyActive = false;
+                        this.heavyFrame = 0;
+                    }
+                }
+                else if (this.heavyFrame === 3) {
+                    if (this.heavyCanExtend) this.heavyExtendWindow = 20;
+                    else { this.isHeavyActive = false; this.heavyFrame = 0; }
+                }
+                else if (this.heavyFrame === 4) {
                     this.isHeavyActive = false;
                     this.heavyFrame = 0;
-                    this.heavyTimer = 0;
-                    this.heavyHitDone = false;
-                    this.heavyCanExtend = false;
-                }
-            }
-
-            if (this.isHeavyActive) {
-                const waitingForFollowUp = this.heavyCanExtend && this.heavyExtendWindow > 0 &&
-                    (this.heavyFrame === 2 || this.heavyFrame === 3);
-                if (waitingForFollowUp) {
-                    this.heavyTimer = 0;
-                } else {
-                    this.heavyTimer++;
-                    const durations = [0, 8, 8, 8, 14];
-                    const dur = durations[this.heavyFrame] || 8;
-
-                    if (this.heavyTimer >= dur) {
-                        this.heavyTimer = 0;
-                        if (this.heavyFrame === 1) {
-                            this.heavyFrame = 2;
-                            this.heavyHitDone = false;
-                        } else if (this.heavyFrame === 2 || this.heavyFrame === 3) {
-                            if (this.heavyCanExtend) {
-                                this.heavyExtendWindow = 20;
-                            } else {
-                                this.isHeavyActive = false;
-                                this.heavyFrame = 0;
-                                this.heavyHitDone = false;
-                                this.heavyCanExtend = false;
-                            }
-                        } else if (this.heavyFrame === 4) {
-                            this.isHeavyActive = false;
-                            this.heavyFrame = 0;
-                            this.heavyHitDone = false;
-                            this.heavyCanExtend = false;
-                            this.heavyCooldown = 30;
-                        }
-                    }
+                    this.heavyCooldown = 30;
                 }
             }
         }
@@ -616,7 +597,6 @@ export class Fighter {
             }
         }
 
-        let walkingDirection = 0;
         if (this.isSpinDashActive) {
             const steering=Number(Boolean(this.keys[this.controls.right]))-Number(Boolean(this.keys[this.controls.left]));
             const braking=this.isGrounded && steering===-this.spinDirection;
@@ -649,7 +629,6 @@ export class Fighter {
 
                 this.walkReverse = isMovingAway;
                 this.vx = moveDir * this.speed;
-                if (this.isGrounded && !this.isGuarding) walkingDirection = moveDir;
             } else {
                 this.vx = 0;
                 this.walkReverse = false;
@@ -688,7 +667,6 @@ export class Fighter {
             }
         }
 
-        const beforeWalkX = this.x;
         this.x += this.vx;
 
         if (this.airMobilityLocked && this.isGrounded) this.airMobilityLocked = false;
@@ -731,14 +709,6 @@ export class Fighter {
         const stageRightWall = HIGHWAY_WALLS[1].x;
         if (this.x < stageLeftWall) this.x = stageLeftWall;
         if (this.x + this.width > stageRightWall) this.x = stageRightWall - this.width;
-        if (walkingDirection && Number.isFinite(opponentX)) {
-            const rival = this === game.p1 ? game.p2 : this === game.p2 ? game.p1 : null;
-            const targetX = rival ? rival.x + rival.width / 2 : opponentX;
-            const movement = walkingDirection * (this.x - beforeWalkX);
-            const distanceAhead = walkingDirection * (targetX - beforeWalkX - this.width / 2);
-            const approach = Math.max(0, Math.min(movement, distanceAhead));
-            if (approach > 0) this.addPower(approach * 0.04);
-        }
     }
 
     setSpinProfile(name) {
@@ -804,12 +774,10 @@ export class Fighter {
         if (this.spinChargeLevel >= 3) return;
 
         const now = combatNow();
-        const interval = (this.spinProfile || getSpinProfile(this.spinProfileName)).chargeIntervalMs *
-            (this.characterId === 'knuckles' ? .8 : 1);
+        const interval = (this.spinProfile || getSpinProfile(this.spinProfileName)).chargeIntervalMs;
         if (this.spinChargeLevel > 0 && now - this.spinLastChargeAt < interval) return;
 
         this.isSpinning = true;
-        if (this.characterId === 'knuckles' && this.spinChargeLevel === 0) this.spinPelletArmor = 2;
         this.spinChargeLevel = game.mode==='practice' ? 3 : this.spinChargeLevel+1;
         this.spinLastChargeAt = now;
         this.spinDirection = (this.x < opponentX) ? 1 : -1;

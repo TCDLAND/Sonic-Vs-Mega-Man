@@ -1,8 +1,7 @@
-import { padSpinChord, usingXbox, xboxCommand } from './input-labels.js';
 import { storyRobotGuide } from './story-robot.js';
 import { BUSTER_CONFIGS } from './buster-system.js';
 import { getSelectionRoster } from './selection.js';
-import { moves } from './pause-menu.js?v=combo-silver-2';
+import { moves } from './pause-menu.js';
 import { BASS_MOVES, PROTO_MOVES } from './robot-combat.js';
 import { SPIN_PROFILES } from './spin-system.js';
 import { X_SABER, NOVA_DAMAGE } from './x.js';
@@ -102,15 +101,14 @@ export function openCharacterGuide() {
     const masterSelect = document.createElement('select');
     masterSelect.setAttribute('aria-label', 'Robot Master de Wily');
     for (const [id, entry] of Object.entries(storyRobotGuide)) masterSelect.add(new Option(entry.name, id));
-    const commandLabel = text => usingXbox() ? xboxCommand(text) : text;
     const render = () => {
         const entry = roster.find(item => item.id === select.value);
         if (entry.id === 'wily') {
             const robot = storyRobotGuide[masterSelect.value];
             const list = element('dl', '', 'guide-commands');
-            for (const [name, description] of moves.wily) list.append(element('dt',name),element('dd',commandLabel(description)));
+            for (const [name, description] of moves.wily) list.append(element('dt',name),element('dd',description));
             for (const [name, description, damage] of robot.moves) {
-                list.append(element('dt', name), element('dd', commandLabel(description) + ' Daño base: ' + damage + '.'));
+                list.append(element('dt', name), element('dd', description + ' Daño base: ' + damage + '.'));
             }
             if (masterSelect.value === 'cut') {
                 list.append(element('dt', 'Entrada'), element('dd', 'Oscurece la arena y entra por la esquina superior derecha.'));
@@ -123,14 +121,9 @@ export function openCharacterGuide() {
         const rows = moves[id] || (BUSTER_CONFIGS[id] ? [['Buster', 'Mantén J y suelta']] : []);
         const list = element('dl', '', 'guide-commands');
         const commands = [...rows];
-        if (SPIN_PROFILES[id] || ['emerl', 'metal-sonic'].includes(id)) commands.push(['Spin Dash', usingXbox() ? padSpinChord() : 'Abajo + Espacio']);
+        if (SPIN_PROFILES[id] || ['emerl', 'metal-sonic'].includes(id)) commands.push(['Spin Dash', 'Abajo + Espacio']);
         for (const [name, command] of commands) list.append(element('dt', name),
-            element('dd', (() => {
-                const label=commandLabel(command.replaceAll('Aux1', 'Q').replaceAll('Aux2', 'E').replaceAll('Botón Jet', 'Espacio'));
-                if (!usingXbox() || name==='Spin Dash' || !(SPIN_PROFILES[id] || ['emerl','metal-sonic'].includes(id))) return label;
-                const chord=padSpinChord();
-                return label.replaceAll(chord,chord==='Abajo + A'?'Abajo + RT + A':'Abajo + R2 + ✕');
-            })()));
+            element('dd', command.replaceAll('Aux1', 'Q').replaceAll('Aux2', 'E').replaceAll('Botón Jet', 'Espacio')));
         info.replaceChildren(select, element('h2', entry.label), createAnimationPreview(id),
             element('p', summaries[id]), element('h3', 'Habilidades · Jugador 1'),
             commands.length ? list : element('p', 'Este personaje todavía tiene un kit provisional.'));
@@ -151,8 +144,6 @@ export function openCharacterGuide() {
     masterSelect.addEventListener('change', render);
     layout.append(info, stats);
     dialog.replaceChildren(header, layout);
-    window.addEventListener('input-device-change',render);
-    dialog.addEventListener('close',()=>window.removeEventListener('input-device-change',render),{once:true});
     render();
     dialog.showModal();
 }

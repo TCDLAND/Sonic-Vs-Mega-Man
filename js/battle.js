@@ -1,6 +1,4 @@
-import { DEFAULT_ROUND_SECONDS, normalizeRoundSeconds } from './battle-stages.js';
 import { resetTeamAssists } from './team-assists.js';
-import { resetEggmanSupports } from './eggman-supports.js';
 import { resetWind } from './wind-effects.js';
 import { music } from './music.js';
 import { StoryRobot } from './story-robot.js';
@@ -19,7 +17,7 @@ import { Chaos } from './chaos.js';
 import { Tails } from './tails.js';
 import { MetalSonic } from './metal-sonic.js';
 import { Shadow } from './shadow.js';
-import { Knuckles } from './knuckles.js?v=knuckles-moves-3';
+import { Knuckles } from './knuckles.js';
 import { Silver } from './silver.js';
 import { X } from './x.js';
 import { Zero } from './zero.js';
@@ -107,7 +105,7 @@ export function startBattle(storyMatch) {
         game.teamRosters = chooseTrainingTeams();
     }
     game.isolateCpu=Boolean(storyMatch?.isolateCpu);
-    const teamMatch = game.mode === 'ai' || game.mode === 'team' || Boolean(storyMatch) || (game.mode==='online' && game.teamRosters?.every(roster=>roster.length===3));
+    const teamMatch = game.mode === 'ai' || game.mode === 'team' || Boolean(storyMatch);
     const rosters = storyMatch?.rosters ?? game.teamRosters;
     game.teamActiveIndex = { p1: 0, p2: 0 };
     game.tagRequests = { p1: false, p2: false };
@@ -131,7 +129,6 @@ export function startBattle(storyMatch) {
     const floor=setArenaGeometry(game.mode==='story'?null:game.battleStage);
     resetWind();
     resetTeamAssists();
-    resetEggmanSupports();
     game.eggAssists = {};
     game.eggAssistReady = {};
     game.silverAssist = {};
@@ -144,8 +141,6 @@ export function startBattle(storyMatch) {
     game.winner = null;
     game.winnerName = '';
     game.roundEndsAt = null;
-    game.roundSeconds = game.mode === 'practice' ? null : game.tournamentSeconds ??
-        (game.mode === 'story' ? DEFAULT_ROUND_SECONDS : normalizeRoundSeconds(game.selectedRoundSeconds));
     game.resultReason = null;
     if (teamMatch) {
         game.teamFighters = {
@@ -168,21 +163,6 @@ export function startBattle(storyMatch) {
         game.p2 = createFighter(p2Char, 1000, floor, p2Controls);
     }
 
-    for (const fighter of [game.p1,game.p2]) {
-        if (['sonic','shadow','silver'].includes(fighter.characterId)) fighter.maxPower=300;
-    }
-    if (teamMatch) for (const roster of Object.values(game.teamFighters)) {
-        let power = 0;
-        for (const member of roster) {
-            if (member.characterId === 'emerl') continue;
-            member.maxPower = 300;
-            Object.defineProperty(member, 'power', {
-                get: () => power,
-                set: value => { power = Math.max(0, Math.min(300, value)); }
-            });
-        }
-    }
-    game.reserveRecoveryAt = combatNow();
     if (game.mode==='practice') for(const f of [game.p1,game.p2]) f.power=f.maxPower;
     game.p1.startMMZeroIntro?.();
     game.p2.startMMZeroIntro?.();
@@ -204,7 +184,7 @@ function usableTeamCharacters(side) {
     );
 }
 
-export function switchTeamFighter(side, { knockout = false, slot = null } = {}) {
+export function switchTeamFighter(side, { knockout = false } = {}) {
     if (!game.teamFighters || !['p1', 'p2'].includes(side)) return false;
     const now = combatNow();
     if (!knockout && now < (game.tagCooldowns?.[side] || 0)) return false;
@@ -212,19 +192,15 @@ export function switchTeamFighter(side, { knockout = false, slot = null } = {}) 
     const rival = game[side === 'p1' ? 'p2' : 'p1'];
     if (!knockout && rival?.grabConnected && !rival.grabThrown && rival.grabTarget === outgoing) return false;
     const candidates = usableTeamCharacters(side);
-    if (!outgoing || !candidates.length || (!knockout && (outgoing.health <= 0 || outgoing.tagLockedUntil > now))) return false;
+    if (!outgoing || !candidates.length) return false;
     const currentIndex = game.teamActiveIndex[side];
     const rosterSize = game.teamFighters[side].length;
-    const roster = game.teamFighters[side];
-    const reserveIndices = roster.map((_, index) => index).filter(index => index !== currentIndex);
-    const next = slot === null ? candidates.reduce((best, item) => {
+    const next = candidates.reduce((best, item) => {
         if (!best) return item;
         const distance = (item.index - currentIndex + rosterSize) % rosterSize;
         const bestDistance = (best.index - currentIndex + rosterSize) % rosterSize;
         return distance < bestDistance ? item : best;
-    }, null) : candidates.find(candidate => candidate.index === reserveIndices[slot]);
-    if (!next) return false;
-    if (!knockout && (game.teamAssists?.[side] || game.silverAssist?.[side] || game.eggAssists?.[side])) return false;
+    }, null);
     const opponent = game[side === 'p1' ? 'p2' : 'p1'];
     const oldX = outgoing.x;
     const away = oldX < opponent.x ? -1 : 1;
@@ -250,16 +226,13 @@ export function switchTeamFighter(side, { knockout = false, slot = null } = {}) 
     for (const key of Object.keys(incoming.keys || {})) incoming.keys[key] = false;
     incoming.tagLockedUntil = now + 760;
     game[side] = incoming;
-    [roster[currentIndex], roster[next.index]] = [incoming, outgoing];
-    incoming.recoverableHealth = 0;
-    incoming.facingDirection = opponent.x >= incoming.x ? 1 : -1;
-    incoming.facingLeft = incoming.facingDirection < 0;
+    game.teamActiveIndex[side] = next.index;
     game.tagCooldowns[side] = now + 6000;
     game.tagEffects.push({
         side,
         style: ['sonic', 'metal-sonic', 'knuckles', 'shadow', 'espio', 'silver', 'emerl', 'tails', 'chaos'].includes(incoming.characterId) ? 'spin' : 'beam',
         startedAt: combatNow(), duration: 760, oldX, edgeX, targetX,
-        outgoing, enteringId: incoming.characterId, knockout
+        enteringId: incoming.characterId, knockout
     });
     return true;
 }

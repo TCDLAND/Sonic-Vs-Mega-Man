@@ -103,7 +103,7 @@ function weaponShot(owner,key,direction,shotAt,level=1){
     const shot={
         owner,active:true,basicShot:key==='bullet'&&level===1,
         type:key==='bullet'||key==='charged'?'buster-megaman-zero-'+level:'mmzero-'+key,damage:key==='bullet'&&level===2?11:spec.damage,
-        x,y,width:spec.w,height:spec.h,vx:direction*spec.v*(['bullet','charged'].includes(key) ? .72 : 1),vy:0,projectileForce:spec.force,
+        x,y,width:spec.w,height:spec.h,vx:direction*spec.v,vy:0,projectileForce:spec.force,
         hitFighters:shield?new WeakSet():null,
         update() {
             const age=combatNow()-now;
@@ -136,7 +136,7 @@ function weaponShot(owner,key,direction,shotAt,level=1){
 export class MegaManZero extends PrototypeFighter {
     constructor(x,y,controls) {
         super(x,y,controls,{name:'MM ZERO',color:'#ca343e',hasSonicJump:false,speed:7.35});
-        configureCombatant(this,'megaman-zero','MM Zero');
+        configureCombatant(this,'megaman-zero','MM ZERO');
         this.dashSpeed=18.5;
         this.dashAnimationSpeed=.19;
         this.pose={key:'idle',at:combatNow(),dir:1};
@@ -257,8 +257,7 @@ export class MegaManZero extends PrototypeFighter {
         const now=combatNow(), held=now-this.busterChargeStart;
         this.busterChargeStart=null;
         this.busterCharging=false;
-        if (!this.canAct() || this.robotMove || now < (this.nextBusterShotAt ?? 0)) return;
-        this.nextBusterShotAt = now + 300;
+        if (!this.canAct() || this.robotMove) return;
         const wall=getTouchedWall(this);
         const direction=wall?(wall.side==='left'?1:-1):target.x>=this.x?1:-1;
         const level=game.mode==='practice'||held>=1180?3:held>=480?2:1;

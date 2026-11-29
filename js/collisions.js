@@ -1,4 +1,3 @@
-import { hitTeamAssist } from './team-assists.js';
 import { combatNow } from './combat-clock.js';
 // ========================================
 // TODAS LAS COLISIONES
@@ -41,7 +40,7 @@ export function checkJabCollision(attacker, receiver) {
     const hitW = 100;
     const hitH = 110;
 
-    if (hitTeamAssist(receiver,attacker,{x:hitX,y:hitY,w:hitW,h:hitH},attacker.jabDamage) || receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.jabHitDone=true; return; }
+    if (receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.jabHitDone=true; return; }
     const {x:rx,y:ry,w:rw,h:rh} = fighterBounds(receiver,attacker.x+attacker.width/2);
 
     if (hitX < rx + rw && hitX + hitW > rx &&
@@ -68,7 +67,7 @@ export function checkHeavyCollision(attacker, receiver) {
     const hitW = 100;
     const hitH = 100;
 
-    if (hitTeamAssist(receiver,attacker,{x:hitX,y:hitY,w:hitW,h:hitH},8) || receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.heavyHitDone=true; return; }
+    if (receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.heavyHitDone=true; return; }
     const {x:rx,y:ry,w:rw,h:rh} = fighterBounds(receiver,attacker.x+attacker.width/2);
 
     if (hitX < rx + rw && hitX + hitW > rx &&
@@ -80,7 +79,7 @@ export function checkHeavyCollision(attacker, receiver) {
         attacker.applyDamage(receiver, dmg, ["high"], knockback,attacker.characterId==='espio'?'Golpe fuerte de Espio':undefined);
         attacker.heavyHitDone = true;
 
-        if (attacker.heavyFrame === 2 || attacker.heavyFrame === 3) attacker.heavyCanExtend = true;
+        if (attacker.heavyFrame === 2) attacker.heavyCanExtend = true;
         if (attacker.heavyFrame === 4) {
             const dir = facingRight ? -1 : 1;
             attacker.vx = dir * 8;
@@ -105,7 +104,7 @@ export function checkKickLightCollision(attacker, receiver) {
     const hitW = 100;
     const hitH = 100;
 
-    if (hitTeamAssist(receiver,attacker,{x:hitX,y:hitY,w:hitW,h:hitH},attacker.kickLightDamage) || receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.kickLightHitDone=true; return; }
+    if (receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.kickLightHitDone=true; return; }
     const {x:rx,y:ry,w:rw,h:rh} = fighterBounds(receiver,attacker.x+attacker.width/2);
 
     if (hitX < rx + rw && hitX + hitW > rx &&
@@ -148,7 +147,7 @@ export function checkKickHeavyCollision(attacker, receiver) {
         return;
     }
 
-    if (hitTeamAssist(receiver,attacker,{x:hitX,y:hitY,w:hitW,h:hitH},attacker.kickHeavyDamageP1) || receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.kickHeavyHitDone=true; return; }
+    if (receiver.handleMeleeVsEddie?.({x:hitX,y:hitY,w:hitW,h:hitH},attacker)) { attacker.kickHeavyHitDone=true; return; }
     const {x:rx,y:ry,w:rw,h:rh} = fighterBounds(receiver,attacker.x+attacker.width/2);
 
     if (hitX < rx + rw && hitX + hitW > rx &&
@@ -332,14 +331,6 @@ export function checkTongueCollision(attacker, receiver) {
     const rw = bounds.w;
     const rh = bounds.h;
     const STEP = 4;
-    const applyTongueHit = () => {
-        const grab = attacker.characterId === 'espio' && attacker.tongueType === 'forward';
-        attacker.tongueHitDone = true;
-        const damage = dealDamage(receiver, attacker.tongueDamage, {
-            attacker, attackName: grab ? 'Agarre de lengua' : 'Lengua', ignoreGuard: grab
-        });
-        if (grab && damage > 0) receiver.vx = -attacker.tongueDirection * 12;
-    };
 
     for (const cell of cells) {
         if (!cell.isDamageCell) continue;
@@ -352,7 +343,8 @@ export function checkTongueCollision(attacker, receiver) {
         try {
             imageData = tongueCtx.getImageData(0, 0, cell.w, cell.h);
         } catch (e) {
-            applyTongueHit();
+            dealDamage(receiver, attacker.tongueDamage, { attacker, attackName: 'Lengua' });
+            attacker.tongueHitDone = true;
             return;
         }
 
@@ -371,7 +363,8 @@ export function checkTongueCollision(attacker, receiver) {
                 const idx = (localY * cell.w + localX) * 4;
                 const alpha = data[idx + 3];
                 if (alpha > 0) {
-                    applyTongueHit();
+                    dealDamage(receiver, attacker.tongueDamage, { attacker, attackName: 'Lengua' });
+                    attacker.tongueHitDone = true;
                     return;
                 }
             }
@@ -406,7 +399,6 @@ export function checkBassBulletCollision(bullet, receiver) {
 // APLICAR DAÑO DE BALA (ACTUALIZADO)
 // ============================
 export function applyBulletDamage(bullet, receiver) {
-    if (receiver.reflectDrillProjectile?.(bullet)) return;
     if (receiver.isSpinDashActive) {
         const handled = resolveSpinVsProjectile(receiver, bullet);
         if (handled || !bullet.active) return;

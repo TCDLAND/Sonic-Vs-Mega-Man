@@ -1,4 +1,3 @@
-import { setInputDevice } from './input-labels.js';
 import { chooseBattleStage } from './battle-stages.js';
 import { music } from './music.js';
 import { adventureKey } from './story-platform.js';
@@ -16,22 +15,22 @@ import { Sonic } from './sonic.js';
 import { Shadow } from './shadow.js';
 import { Zero } from './zero.js';
 import { Rock } from './rock.js';
-import { Knuckles } from './knuckles.js?v=knuckles-moves-3';
+import { Knuckles } from './knuckles.js';
 import { Bass, Treble } from './bass.js';
 import { startBattle, returnToCharacterSelect, switchTeamFighter, chooseTrainingTeams } from './battle.js?v=team3-1';
 import { BusterProjectile, getBusterLevel } from './buster-system.js';
 import { getTouchedWall } from './wall-system.js';
 import { selectionIndexAt, canRandomizeSelection, randomSelectionAt } from './selection.js';
-import { openTournamentMenu, tournamentRunning, tournamentSimulationActive, cancelTournament } from './tournament.js?v=round-robin-snapshots-1';
-import { modeOptionAt, resultActionAt } from './menu-screen.js?v=online-3v3-2';
+import { openTournamentMenu, tournamentRunning, tournamentSimulationActive, cancelTournament } from './tournament.js';
+import { modeOptionAt, resultActionAt } from './menu-screen.js';
 import { requestTeamAssist } from './team-assists.js';
 import { handleChaosPuddleKey, handleChaosPuddlePointer } from './chaos.js';
-import { isBattleHelpOpen, toggleBattlePause } from './pause-menu.js?v=knuckles-moves-3';
+import { toggleBattlePause } from './pause-menu.js';
 import { openCharacterGuide, isCharacterGuideOpen, guideButtonAt } from './character-guide.js';
-import { openOnlineLobby, handleOnlineSelectionKey, releaseOnlineInputs, routeOnlineKey } from './online.js?v=online-controls-1';
+import { openOnlineLobby, handleOnlineSelectionKey, routeOnlineKey } from './online.js';
 
 function isHumanInputForCpu(event) {
-    if (!event.isTrusted && !event.gamepadInput) return false;
+    if (!event.isTrusted) return false;
     const red = Object.values(game.p2.controls).includes(event.code) || ['BracketLeft', 'BracketRight', 'Quote'].includes(event.code);
     return Boolean(red ? game.cpuAgentP2 : game.cpuAgentP1);
 }
@@ -39,42 +38,6 @@ function isHumanInputForCpu(event) {
 function confirmSelectionAndStart() {
     const s = game.characterSelection;
     if (s.p1Confirmed && s.p2Confirmed) chooseBattleStage(game, startBattle);
-}
-
-// Extiende los básicos de personajes que aún no tienen una cadena nativa.
-// El siguiente toque solo cancela recuperación si el golpe anterior conectó.
-const BASIC_COMBOS = {
-    espio: { button:'attack', hit:f=>f.jabHitDone, next:[f=>f.startKickLight(), f=>f.startKickHeavy()], clear:f=>{f.isJabActive=false;f.isKickLightActive=false;f.isKickHeavyActive=false;} },
-    knuckles: { button:'attack', hit:f=>f.kHit, next:[f=>f.startPunch2(), f=>f.startUpper()], clear:f=>{f.kAction=null;f.kHit=false;f.facingLocked=false;} },
-    emerl: { button:'attack', hit:f=>Boolean(f.robotMove?.hit), next:[f=>f.startEmerlMove('upper'), f=>f.startEmerlMove('roundhouse')], clear:f=>{f.robotMove=null;} },
-    rock: { button:'kickLight', hit:f=>f.slashHit, next:[f=>f.startSlashClaw(), f=>f.startSlashClaw()], clear:f=>{f.slashActive=false;f.slashHit=false;f.facingLocked=false;} },
-    x: { button:'kickLight', hit:f=>Boolean(f.saber?.hit || f.robotMove?.hit), next:[f=>f.saberDrawn?f.startSaber():f.startPhysical('kick'), f=>f.saberDrawn?f.startSaber():f.startPhysical('heavyKick')], clear:f=>{f.saber=null;f.robotMove=null;f.facingLocked=false;} },
-    zero: { button:'attack', hit:f=>f.zeroAttackHit, next:[f=>f.startSaberAttack('B'), f=>f.startSaberAttack('C')], clear:f=>{f.zeroAttack=null;f.zeroAttackHit=false;f.facingLocked=false;} },
-    bass: { button:'kickLight', hit:f=>Boolean(f.robotMove?.hit), next:[f=>f.startRobotAction('punch'), f=>f.startRobotAction('kick')], clear:f=>{f.robotMove=null;} },
-    protoman: { button:'kickLight', hit:f=>Boolean(f.robotMove?.hit), next:[f=>f.startRobotAction('punch'), f=>f.startRobotAction('bash')], clear:f=>{f.robotMove=null;} }
-};
-
-function handleBasicCombo(fighter, code) {
-    const combo=BASIC_COMBOS[fighter.characterId];
-    const auxLeft=fighter===game.p1?'KeyQ':'BracketLeft';
-    const auxRight=fighter===game.p1?'KeyE':'BracketRight';
-    if (!combo || code!==fighter.controls[combo.button] || fighter.keys[fighter.controls.crouch] ||
-        fighter.keys[fighter.controls.left] || fighter.keys[fighter.controls.right] || fighter.keys[fighter.controls.jump] ||
-        fighter.keys[auxLeft] || fighter.keys[auxRight]) return false;
-    const now=combatNow();
-    const chain=fighter.basicCombo;
-    if (chain && chain.code===code && now<=chain.expires && chain.step>0) {
-        if (!combo.hit(fighter)) { fighter.basicCombo=null; return false; }
-        combo.clear(fighter);
-        const start=combo.next[chain.step-1];
-        if (!start || !start(fighter)) { fighter.basicCombo=null; return false; }
-        chain.step++;
-        chain.expires=now+720;
-        if (chain.step>combo.next.length) fighter.basicCombo=null;
-        return true;
-    }
-    fighter.basicCombo={code,step:1,expires:now+720};
-    return false;
 }
 
 function startRandomBattle() {
@@ -127,21 +90,8 @@ function canvasPoint(event) {
     };
 }
 
-const assistKeys = new Map();
-const TAG_HOLD_MS = 350;
-
-export function tickAssistKeys(now) {
-    for (const [key, press] of assistKeys) {
-        if (now - press.started < TAG_HOLD_MS) continue;
-        assistKeys.delete(key);
-        if (game[press.side] === press.fighter) switchTeamFighter(press.side, { slot: press.slot });
-    }
-}
-
 export function setupInput() {
     window.addEventListener('blur', () => {
-        assistKeys.clear();
-        if (game.mode==='online') { releaseOnlineInputs(); return; }
         for (const fighter of [game.p1, game.p2]) {
             if (!fighter) continue;
             for (const key of Object.keys(fighter.keys)) fighter.keys[key] = false;
@@ -154,27 +104,13 @@ export function setupInput() {
         }
     });
     window.addEventListener('keydown', (e) => {
-        if (e.isTrusted) {
-            const red = /^Arrow|^(Comma|Period|Minus|Equal|BracketLeft|BracketRight|Quote|Slash)$/.test(e.code);
-            setInputDevice(red && game.mode!=='online' ? 'p2' : 'p1','keyboard');
-        }
-        if (game.mode==='online' && (game.gameState===GAME_STATE.BATTLE || isBattleHelpOpen()) && e.code==='Escape' &&
-            (e.isTrusted || e.gamepadInput)) {
-            e.preventDefault();
-            if (!e.repeat) {
-                if (!isBattleHelpOpen()) { assistKeys.clear(); releaseOnlineInputs(); }
-                toggleBattlePause();
-            }
-            return;
-        }
-        if (game.mode==='online' && isBattleHelpOpen() && !e.__onlineForwarded) return;
         if (routeOnlineKey(e)) return;
         if(e.isTrusted && tournamentRunning() && e.code==='Escape') { e.preventDefault();cancelTournament();return; }
         if(e.isTrusted && tournamentSimulationActive()) return;
         music.unlock();
         if (sonicWalkKey(e, true) || adventureKey(e, true)) return;
         if (isCharacterGuideOpen() || game.gameState === GAME_STATE.STORY) return;
-        if (game.gameState === GAME_STATE.BATTLE && e.code === 'Escape' && (e.isTrusted || e.gamepadInput)) {
+        if (game.gameState === GAME_STATE.BATTLE && e.code === 'Escape' && e.isTrusted) {
             e.preventDefault();
             if (!e.repeat) toggleBattlePause();
             return;
@@ -287,10 +223,9 @@ export function setupInput() {
 
         if (game.teamFighters && !e.repeat) {
             if (e.code === 'KeyU' || e.code === 'Quote') {
-                const side = e.code === 'KeyU' ? 'p1' : 'p2';
-                const fighter = game[side];
-                assistKeys.set(e.assistSlot == null ? e.code : e.code + e.assistSlot, { side, fighter, started: combatNow(),
-                    slot: e.assistSlot ?? Number(Boolean(fighter.keys[fighter.controls.crouch])) });
+                const side=e.code==='KeyU'?'p1':'p2';
+                const alternate=Boolean(game[side].keys[game[side].controls.crouch]);
+                requestTeamAssist(side,Number(alternate));
                 return;
             }
             if (e.code === 'KeyL') { switchTeamFighter('p1'); return; }
@@ -329,41 +264,6 @@ export function setupInput() {
 
         p1.keys[e.code] = true;
         p2.keys[e.code] = true;
-
-        for (const [k,opp] of [[p1,p2],[p2,p1]]) {
-            if (!(k instanceof Knuckles) || e.repeat) continue;
-            const toward = opp.x > k.x ? k.controls.right : k.controls.left;
-            const back = toward === k.controls.right ? k.controls.left : k.controls.right;
-            const down = k.keys[k.controls.crouch];
-            const forward = k.keys[toward];
-            const backward = k.keys[back];
-            const special = e.code === k.controls.heavy
-                ? (down ? 'lowCounter' : forward ? 'grab2' : backward ? 'parry' : null)
-                : e.code === k.controls.kickLight
-                    ? (down ? 'ken' : backward ? 'parry' : forward ? 'last' : null)
-                    : e.code === k.controls.attack
-                        ? (forward && down ? 'mega' : backward ? 'taunt' : forward ? 'charged' : null)
-                        : e.code === k.controls.kickHeavy && forward && !down && k.isGrounded ? 'headbutt' : null;
-            if (!k.isGrounded && e.code===k.controls.attack && !k.glide) {k.startSpecial('airPunch',toward===k.controls.right?1:-1); continue;}
-            if (special && k.isGrounded) { k.startSpecial(special,toward===k.controls.right?1:-1); continue; }
-            if (e.code === k.controls.attack) {
-                if (k.keys[k.controls.crouch]) k.startFloorPunch(); else k.startPunch();
-            }
-            if (e.code === k.controls.heavy) {
-                if (k.keys[toward]) k.startGrab(); else k.startPunch2();
-            }
-            if (e.code === k.controls.kickLight) k.startUpper();
-            if (e.code === k.controls.kickHeavy) {
-                if (k.minerPhase === 'under') k.beginMinerExit();
-                else if (k.keys[k.controls.crouch] && k.isGrounded) { k.startMiner(); }
-                else if (!k.isGrounded) { if (k.glide) k.attackFromGlide(); else k.startGlide(k.facingDirection); }
-                else k.startFloorPunch();
-            }
-        }
-
-        if (!e.repeat) for (const fighter of [p1,p2]) {
-            if (handleBasicCombo(fighter,e.code)) return;
-        }
 
         for (const [fighter, target] of [[p1,p2],[p2,p1]]) {
             if (e.repeat) continue;
@@ -441,53 +341,22 @@ export function setupInput() {
         if (!e.repeat) for (const [proto, opponent] of [[p1, p2], [p2, p1]]) {
             if (proto.characterId !== 'protoman' || (opponent.grabConnected && !opponent.grabThrown && opponent.grabTarget === proto)) continue;
             const back = opponent.x > proto.x ? proto.controls.left : proto.controls.right;
-            if (e.code === proto.controls.kickLight) {
-                const attack = proto.keys[proto.controls.crouch] ? 'sweep' : proto.keys[proto.controls.heavy] ? 'strike' : 'punch';
-                proto.startRobotAction(attack);
-            }
-            if (e.code === proto.controls.kickHeavy) {
-                const forward = opponent.x > proto.x ? proto.controls.right : proto.controls.left;
-                const powered = Boolean(proto.keys[proto.controls.heavy]);
-                if (proto.keys[proto.controls.crouch]) proto.startShieldThrow(opponent,.55,powered);
-                else if (proto.keys[proto.controls.jump]) proto.startShieldThrow(opponent,-.55,powered);
-                else if (proto.keys[forward] || powered) proto.startShieldThrow(opponent,0,powered);
-                else proto.startRobotAction(proto.keys[back] ? 'dodge' : 'bash');
-            }
+            if (e.code === proto.controls.kickLight) proto.startRobotAction('punch');
+            if (e.code === proto.controls.kickHeavy) proto.startRobotAction(proto.keys[back] ? 'dodge' : 'bash');
         }
         if (!e.repeat) for (const fighter of [p1, p2]) {
             if (fighter.characterId !== 'x') continue;
-            const down = fighter.keys[fighter.controls.crouch];
-            const up = fighter.keys[fighter.controls.jump];
-            const forward = fighter.facingDirection > 0 ? fighter.controls.right : fighter.controls.left;
-            if (e.code === (fighter === p1 ? 'KeyQ' : 'BracketLeft')) fighter.toggleSaber();
-            if (e.code === (fighter === p1 ? 'KeyE' : 'BracketRight')) fighter.startPhysical('hado');
-            if (e.code === fighter.controls.kickLight) {
-                if (fighter.saberDrawn) {
-                    if (fighter.isDashing || (fighter.isGrounded && fighter.keys[forward])) fighter.startSwordMove('sDashCut');
-                    else if (down && !fighter.isGrounded) fighter.startSwordMove('sDive');
-                    else fighter.startSaber(down ? 'low' : 'normal');
-                }
-                else fighter.startPhysical(!fighter.isGrounded ? 'airPunch' : down ? 'lowPunch' : 'jab');
-            }
-            if (e.code === fighter.controls.heavy) {
-                if (fighter.saberDrawn) fighter.startSwordMove(fighter.isGrounded ? 'sUpper' : 'sSpin');
-                else fighter.startPhysical(up ? 'upper' : !fighter.isGrounded ? 'airKick' : down ? 'lowKick' : 'kick');
-            }
-            if (e.code === fighter.controls.kickHeavy) {
-                if (fighter.saberDrawn && down && fighter.isGrounded) fighter.startSwordMove('sGround');
-                else fighter.startNova();
-            }
+            if (e.code === fighter.controls.kickLight) fighter.startSaber();
+            if (e.code === fighter.controls.kickHeavy) fighter.startNova();
         }
 
         // ================================================================
         // ESPIO
         // ================================================================
         if (p1 instanceof Espio && !e.repeat) {
-            if (e.code === 'KeyJ' && p1.keys[p1.controls.crouch]) { p1.startCloak(); return; }
             if (p1.keys[p1.controls.crouch]) {
                 const technique={KeyI:'drill',KeyM:'tornado',KeyK:'smoke'}[e.code];
-                if (technique) { p1.startNinjaTechnique(technique,p2, technique === 'drill' &&
-                    p1.keys[p1.x < p2.x ? p1.controls.right : p1.controls.left]); return; }
+                if (technique) { p1.startNinjaTechnique(technique,p2); return; }
             }
             if (e.code === 'KeyJ') {
                 const p1Toward = (p2.x > p1.x) ? 'KeyD' : 'KeyA';
@@ -596,7 +465,23 @@ export function setupInput() {
         // M Upper | K en aire Glide/Glide Punch | S+K Spin Minero
         // K bajo tierra = salir donde está | doble W en pared = soltarse
         // ================================================================
-
+        for (const [k,opp] of [[p1,p2],[p2,p1]]) {
+            if (!(k instanceof Knuckles) || e.repeat) continue;
+            const toward = opp.x > k.x ? k.controls.right : k.controls.left;
+            if (e.code === k.controls.attack) {
+                if (k.keys[k.controls.crouch]) k.startFloorPunch(); else k.startPunch();
+            }
+            if (e.code === k.controls.heavy) {
+                if (k.keys[toward]) k.startGrab(); else k.startPunch2();
+            }
+            if (e.code === k.controls.kickLight) k.startUpper();
+            if (e.code === k.controls.kickHeavy) {
+                if (k.minerPhase === 'under') k.beginMinerExit();
+                else if (k.keys[k.controls.crouch] && k.isGrounded) { k.startMiner(); }
+                else if (!k.isGrounded) { if (k.glide) k.attackFromGlide(); else k.startGlide(k.facingDirection); }
+                else k.startFloorPunch();
+            }
+        }
 
         // ================================================================
         // ROCK + RUSH + BEAT
@@ -702,11 +587,9 @@ export function setupInput() {
         }
 
         if (!e.repeat && p2 instanceof Espio) {
-            if (e.code === 'Comma' && p2.keys[p2.controls.crouch]) { p2.startCloak(); return; }
             if (p2.keys[p2.controls.crouch]) {
                 const technique={Period:'drill',Minus:'tornado',Equal:'smoke'}[e.code];
-                if (technique) { p2.startNinjaTechnique(technique,p1, technique === 'drill' &&
-                    p2.keys[p2.x < p1.x ? p2.controls.right : p2.controls.left]); return; }
+                if (technique) { p2.startNinjaTechnique(technique,p1); return; }
             }
             if (e.code === 'Comma') {
                 if (p2.keys[p2Toward]) {
@@ -756,18 +639,6 @@ export function setupInput() {
     });
 
     window.addEventListener('keyup', (e) => {
-        for (const fighter of [game.p1,game.p2]) fighter?.releaseAbsorb?.(e.code);
-        if (game.mode==='online' && isBattleHelpOpen() && !e.__onlineForwarded) return;
-        const assistKey = e.assistSlot == null ? e.code : e.code + e.assistSlot;
-        const press = assistKeys.get(assistKey);
-        if (press) {
-            assistKeys.delete(assistKey);
-            if (!game.paused && game.gameState === GAME_STATE.BATTLE && game[press.side] === press.fighter) {
-                if (combatNow() - press.started >= TAG_HOLD_MS) switchTeamFighter(press.side, { slot: press.slot });
-                else requestTeamAssist(press.side, press.slot);
-            }
-            return;
-        }
         if (routeOnlineKey(e)) return;
         if (sonicWalkKey(e, false) || adventureKey(e, false)) return;
         if (game.paused) return;
@@ -796,17 +667,15 @@ export function setupInput() {
                     fighter.busterChargeStart=0;
                     continue;
                 }
-                if (combatNow() < (fighter.nextBusterShotAt ?? 0)) {
+                if (fighter instanceof Rock && level===1 && combatNow()-(fighter.lastBasicShotAt??-Infinity)<180) {
                     fighter.busterCharging=false;
                     fighter.busterChargeStart=0;
                     continue;
                 }
-                fighter.nextBusterShotAt = combatNow() + 300;
                 fighter.busterChargeLevel = level;
                 const direction = opponent.x > fighter.x ? 1 : -1;
-                const shot = new BusterProjectile(fighter, level, direction);
-                game.projectiles.push(shot);
-                fighter.onBusterFired?.(level, shot.direction);
+                game.projectiles.push(new BusterProjectile(fighter, level, direction));
+                if (typeof fighter.onBusterFired === 'function') fighter.onBusterFired(level, direction);
                 fighter.busterCharging = false;
                 fighter.busterChargeStart = 0;
             }

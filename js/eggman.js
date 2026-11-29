@@ -5,7 +5,6 @@ import { updatedCells, updatedFrame } from './fighter-update-art.js';
 import { drawRobotFrame } from './robot-sprites.js';
 import { ctx, game } from './state.js';
 import { HIGHWAY_WALLS } from './wall-system.js';
-import { startEggmanSupport } from './eggman-supports.js';
 
 const moves = {
     jab: { art:'jab', duration:420, hit:[180], damage:7, reach:105 },
@@ -119,13 +118,7 @@ export class Eggman extends Fighter {
         this.fuel=MAX_FUEL;
         this.maxFuel=MAX_FUEL;
         this.comboStep=0;
-        this.eggPawn=null;
-        this.eggPawnReadyAt=0;
-        this.eggMotobugReadyAt=0;
-        this.eggBuzzerReadyAt=0;
         configureCombatant(this,'eggman','EGGMAN');
-        this.maxHealth = Math.round(this.maxHealth * 1.2);
-        this.health = this.maxHealth;
     }
 
     getCurrentHeight() { return this.height; }
@@ -155,10 +148,7 @@ export class Eggman extends Fighter {
         const c=this.controls;
         const blue=c.attack==='KeyJ';
         const down=Boolean(this.keys[c.crouch]);
-        const targetRight=center(target)>center(this);
-        const toward=Boolean(this.keys[targetRight?c.right:c.left]);
-        const backward=Boolean(this.keys[targetRight?c.left:c.right]);
-        const up=Boolean(this.keys[c.jump]);
+        const toward=Boolean(this.keys[center(target)>center(this)?c.right:c.left]);
         let key;
         if (code===c.attack) {
             if (combatNow()>(this.comboUntil||0)) this.comboStep=0;
@@ -176,13 +166,7 @@ export class Eggman extends Fighter {
         }
         if (code===c.kickLight) key=this.keys[c.jump]?'grab':'upper';
         if (code===c.kickHeavy) key='crush';
-        if (code===c.heavy) {
-            if(down) key='protocol';
-            else if(up){this.commandEggPawn('weapon',target);return true;}
-            else if(toward){this.commandEggPawn('drill',target);return true;}
-            else if(backward){this.commandEggPawn('bomb',target);return true;}
-            else key='rampage';
-        }
+        if (code===c.heavy) key=down?'protocol':'rampage';
         if (code===(blue?'KeyQ':'BracketLeft')) {
             const guard=Boolean(this.keys[c.spinKey]) && combatNow()>=(this.dashChargeUntil??0);
             key=guard && !this.airDash ? 'orbit' : down ? 'low' : 'high';
@@ -192,22 +176,11 @@ export class Eggman extends Fighter {
             const vertical=Number(down)-Number(Boolean(this.keys[c.jump]));
             if (horizontal || vertical) { this.startAirDash(horizontal,vertical); return true; }
         }
-        if (code===(blue?'KeyE':'BracketRight')) {
-            if(up){this.summonBuzzer(target);return true;}
-            if(backward){this.summonMotobug(target);return true;}
-            key=down?'bomb':toward?'missile':'scrap';
-        }
+        if (code===(blue?'KeyE':'BracketRight')) key=down?'bomb':toward?'missile':'scrap';
         if (!key) return false;
         this.startMove(key,target);
         return true;
     }
-
-    commandEggPawn(order,target) {
-        return startEggmanSupport(this,'pawn',order,target);
-    }
-
-    summonMotobug(target) { return startEggmanSupport(this,'motobug',null,target); }
-    summonBuzzer(target) { return startEggmanSupport(this,'buzzer',null,target); }
 
     startAirDash(dx,dy) {
         const now=combatNow();
@@ -289,6 +262,29 @@ export class Eggman extends Fighter {
         }
     }
 
+    readPad(keys) {
+        const side=this===game.p1?'p1':'p2';
+        if (game[side]!==this || game[side==='p1'?'cpuAgentP1':'cpuAgentP2'] ||
+            !['0','go'].includes(game.countdown?.phase)) return keys;
+        const pad=Array.from(navigator.getGamepads?.() ?? []).filter(Boolean)[side==='p1'?0:1];
+        if (!pad) { this.padHeld=null; return keys; }
+        const c=this.controls;
+        const pressed=index=>Boolean(pad.buttons[index]?.pressed);
+        const merged={...keys};
+        merged[c.spinKey] ||= pressed(1);
+        const directions=[[c.left,pad.axes[0]<-.35||pressed(14)],[c.right,pad.axes[0]>.35||pressed(15)],
+            [c.crouch,pad.axes[1]>.35||pressed(13)],[c.jump,pressed(0)||pressed(12)]];
+        for (const [key,down] of directions) merged[key] ||= down;
+        const qr=this===game.p1?['KeyQ','KeyE']:['BracketLeft','BracketRight'];
+        const buttons=[[2,c.attack],[3,c.heavy],[4,c.kickLight],[5,c.kickHeavy],[6,qr[0]],[7,qr[1]],[1,c.spinKey]];
+        const target=game[side==='p1'?'p2':'p1'];
+        this.keys=merged;
+        for (const [button,code] of buttons) if (pressed(button) && !this.padHeld?.[button]) this.command(code,target);
+        this.keys=keys;
+        this.padHeld=pad.buttons.map(button=>button.pressed);
+        return merged;
+    }
+
     updateFuel(now,vertical, floor) {
         const elapsed=Math.max(0,Math.min(50,now-(this.fuelUpdatedAt??now)))/1000;
         this.fuelUpdatedAt=now;
@@ -314,7 +310,7 @@ export class Eggman extends Fighter {
         }
         if (this.isVulnerable && --this.vulnerableTimer<=0) this.isVulnerable=false;
         const c=this.controls;
-        const keys=this.keys;
+        const keys=this.readPad(this.keys);
         const horizontal=Number(Boolean(keys[c.right]))-Number(Boolean(keys[c.left]));
         const vertical=Number(Boolean(keys[c.crouch]))-Number(Boolean(keys[c.jump]));
         const toward=opponentX>=this.x?1:-1;
@@ -322,8 +318,9 @@ export class Eggman extends Fighter {
         const climb=vertical<0 && this.fuel>=1?vertical:Math.max(0,vertical);
         if (this.airDash && (interrupted || now>=this.airDash.until)) this.airDash=null;
         this.updateFuel(now,climb,floor);
-        this.isGuarding = false;
-        this.guardType = null;
+        this.isGuarding=Boolean(keys[c.spinKey] && horizontal!==toward && !this.eggMove && !this.airDash &&
+            !interrupted && now>=(this.guardBrokenUntil||0));
+        this.guardType=this.isGuarding?(vertical>0?'low':'high'):null;
         this.facingDirection=this.eggMove?.direction ?? (Math.sign(this.airDash?.vx||0) || (this.isGuarding?toward:horizontal||toward));
         this.flightDirection=this.facingDirection;
         if (interrupted) {
@@ -491,7 +488,7 @@ export function updateEggAssists() {
             delete game.eggAssists[side];
             continue;
         }
-        if (age<320 || assist.hit) continue;
+        if (age<265 || assist.hit) continue;
         if (assist.scrap) {
             assist.reserve.launch({spec:moves.scrap,direction:assist.direction},assist.origin);
             assist.hit=true;
@@ -513,7 +510,7 @@ export function drawEggAssists() {
         const fade=Math.max(0,Math.min(1,age/120,(730-age)/180));
         const {origin,direction}=assist;
         const art=assist.scrap?'shot':'idle';
-        if (!assist.scrap && age>=320) drawBall(origin,{spec:moves.high,direction},age,fade);
+        if (!assist.scrap) drawBall(origin,{spec:moves.high,direction},age,fade);
         const frame=updatedFrame('egg',art,Math.floor(age/47),center(origin),
             origin.y+origin.height,origin.height/39,direction,19,38);
         drawRobotFrame(ctx,frame,game.cameraX,fade);

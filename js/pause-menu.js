@@ -1,4 +1,3 @@
-import { deviceFor, padSpinChord, usingXbox, xboxCommand } from './input-labels.js';
 import { music } from './music.js';
 import { game } from './state.js';
 import { applyBattleControllers, returnToCharacterSelect } from './battle.js?v=team3-1';
@@ -14,19 +13,11 @@ export const moves = {
         ['Upper Fist / Iron Crusher','M / K'], ['Bola de demolición','Q y mantén WASD para dirigir; Abajo + Q inicia el barrido bajo'], ['Órbita 360°','Espacio + Q desde reposo'], ['Bola en llamas','Durante o justo después del dash, pulsa Q'],
         ['Dash aéreo','Dirección + Espacio, también en diagonal'], ['Scrap Toss / Missile Launch','E / Hacia el rival + E'],
         ['Egg Bomb','Abajo + E'], ['Agarre Eggmobile','Arriba + M'],
-        ['Vuelo','WASD en las cuatro direcciones. Espacio sin dirección para defender'], ['Combustible','El vuelo consume combustible y subir consume más. El dash cuesta 18%. Baja al suelo para recargar'], ['Wrecking Ball Rampage / Egg Crusher Protocol','I / Abajo + I'],
-        ['Egg Pawn · arma / taladro / bomba','Arriba + I / Adelante + I / Atrás + I'],
-        ['Motobug · embestida / Buzzer · anti-aéreo','Atrás + E / Arriba + E']],
+        ['Vuelo','WASD en las cuatro direcciones. Espacio sin dirección para defender'], ['Combustible','El vuelo consume combustible y subir consume más. El dash cuesta 18%. Baja al suelo para recargar'], ['Asistencia 3v3','U · bola / Abajo + U · chatarra'], ['Mando Xbox','Stick o cruceta para volar, X combo, Y especial, LB ascendente, RB Crusher, LT bola, RT proyectil, B impulso'], ['Wrecking Ball Rampage / Egg Crusher Protocol','I / Abajo + I']],
     emerl: [['Puño', 'J'], ['Patada de onda', 'I en el suelo'], ['Patada alta', 'M'], ['Patada giratoria', 'K en el suelo'], ['Patada Rocket', 'K en el aire'], ['Copia de historia · Buster', 'Mantén J y suelta'], ['Sets copiados', 'Sigue automáticamente el set de Rock durante el duelo']],
     x: [['Buster de cuatro niveles', 'Mantén J y suelta, en suelo o aire'],
-        ['Sacar o guardar sable', 'Aux1'], ['Salto de pared', 'Salto junto a la pared'],
-        ['Nova Strike', 'K'], ['Sable / barrido', 'Con sable: M / Abajo + M'],
-        ['Combo físico / puño aéreo / puño bajo', 'Sin sable: M en cadena / M en aire / Abajo + M'],
-        ['Patada / gancho / patada baja o aérea', 'Sin sable: I / Arriba + I / Abajo + I / I en aire'],
-        ['Hadoken', 'Sin sable: Aux2 en suelo'],
-        ['Tajo de avance / tajo descendente', 'Con sable: Adelante + M en suelo / Abajo + M en aire'],
-        ['Corte ascendente / giro de 360°', 'Con sable: I en suelo / I en aire'],
-        ['Espadazo al piso', 'Con sable: Abajo + K en suelo']],
+        ['Sable en suelo o en salto', 'M'], ['Salto de pared', 'Salto junto a la pared'],
+        ['Nova Strike', 'K']],
     zero: [
         ['Corte A / B / C', 'J / I / K'], ['Corte de avance', 'Adelante + J'],
         ['Corte ascendente', 'Abajo + I'], ['Corte agachado', 'Abajo + J'],
@@ -53,14 +44,14 @@ export const moves = {
         ['Continuación aérea', 'Salta al conectar M, luego J / I en aire'],
         ['Levitación', 'Botón Jet. Abajo para bajar'],
         ['Psychic Dash', 'Dirección + K en suelo o aire'],
-        ['Portal de absorción', 'Mantén Aux1 para absorber; al soltar tarda en cerrarse y quedas vulnerable un instante. Cura un 20 % del daño de energía absorbido'],
+        ['Portal de absorción', 'Aux1 abre o cierra. Cura un 20 % del daño de energía absorbido'],
         ['Psychic Push rápido / fuerte', 'Aux2 / Dirección + Aux2'],
         ['Psychic Grab', 'Abajo + Aux1. Decide con dirección; mantén abajo para estrellar'],
         ['Psychic Throw / Orbit', 'Abajo + J / Abajo + M'],
         ['Psychic Shockwave', 'Abajo + Aux2'],
         ['Psychic Barrage', 'Abajo + K'],
         ['Psychic Catastrophe / Chaos Psychic Storm', 'Abajo + I en suelo'],
-        ['Super Silver', 'Abajo dos veces · 3 barras · 30 s']],
+        ['Super Silver', 'Abajo dos veces (100 de poder)']],
     chaos: [['Stretch / Elastic / Flexible', 'Pulsa J en cadena'], ['Double Stab / Upper Chaos', 'I / M en suelo'],
         ['Chaos Crush / Air Crush', 'Abajo + I en suelo / I en aire'],
         ['Chaos Dolphin / Rocket / Impact', 'K en suelo / K en aire / Abajo + K en aire'],
@@ -88,28 +79,17 @@ export const moves = {
         ['Sonic Drive / Sonic Meteor','Aux2 en suelo / en el aire'],
         ['Sonic Cracker / Air Cracker','Abajo + Aux2 en suelo / en el aire'],
         ['Sonic Ballet / Curación','Espacio en aire / Atrás + Espacio en suelo'],
-        ['Freno / Super Sonic','K al alejarte / Abajo dos veces · 3 barras · 30 s']],
-    shadow: [['Chop / Upper / Slider', 'J / M / K'], ['Chaos Magic / teletransporte con Rocket', 'Abajo + I / Abajo + K'], ['Freno del teletransporte', 'K otra vez antes de la patada'], ['Chaos Control / Chaos Nightmare', 'I · 2 barras'], ['Rocket', 'K en aire'], ['Super Shadow', 'Abajo dos veces · 3 barras · 30 s'],
+        ['Freno / Super Sonic','K al alejarte / Abajo dos veces (100 de poder)']],
+    shadow: [['Chop / Upper / Slider', 'J / M / K'], ['Chaos Magic / teletransporte con Rocket', 'Abajo + I / Abajo + K'], ['Freno del teletransporte', 'K otra vez antes de la patada'], ['Chaos Nightmare', 'I'], ['Rocket', 'K en aire'], ['Super Shadow', 'Abajo dos veces (100 de poder)'],
         ['Roaming Chaos', 'Aux1'], ['Curación / Shadow Eagle', 'Abajo + Aux1 en suelo / aire'],
         ['Chaos Burst / Air Chaos Burst', 'Aux2'], ['Shadow Teleport aéreo', 'Abajo + Aux2 en aire']],
-    knuckles: [
-        ['Puño / segundo puño / upper', 'J / I / M'], ['Golpe al suelo', 'Abajo + J'],
-        ['Guardia baja con counter', 'Abajo + I'], ['Parry, contraataque y burla', 'Atrás + M o I'],
-        ['Segundo agarre', 'Adelante + I'], ['Golpe cargado', 'Adelante + J'],
-        ['Último equidna', 'Adelante + M'], ['Megapuños (3 barras)', 'Abajo + Adelante + J'],
-        ['Puño ascendente', 'Abajo + M'], ['Cabezazo', 'Adelante + K'],
-        ['Puño con brinco', 'J en aire'], ['Burla manual', 'Atrás + J'],
-        ['Topo', 'Abajo + K'], ['Planeo / golpe en planeo', 'K en aire']
-    ],
+    knuckles: [['Puño / segundo puño / upper', 'J / I / M'], ['Golpe al suelo', 'Abajo + J'], ['Agarre', 'Adelante + I'], ['Topo', 'Abajo + K'], ['Planeo / golpe en planeo', 'K en aire']],
     bass: [['Ráfaga horizontal · 8 tiros', 'J'], ['Ráfaga vertical / diagonal', 'Salto + J / Salto + dirección + J'],
         ['Llamar a Treble', 'I'], ['Puño en suelo o aire', 'M'], ['Bass Jet diagonal', 'Botón Jet'], ['Bass Jet horizontal', 'Salto + Aux1/Aux2, o en el aire dirección + Botón Jet'], ['Barrera de proyectiles', 'Abajo + M'], ['Patada ascendente', 'K'], ['Esquiva hacia atrás', 'Atrás + K']],
     protoman: [['Buster / tiro cargado', 'Pulsa J / mantén J y suelta'],
         ['Escudo frontal', 'Mantén I mientras caminas o saltas'],
         ['Carga tras el escudo', 'Mantén I + J y suelta J para disparar'],
-        ['Golpe cercano', 'M'], ['Golpe de escudo', 'K'], ['Esquiva hacia atrás', 'Atrás + K'],
-        ['Lanzar escudo frontal / diagonal', 'Adelante + K / Arriba o Abajo + K'],
-        ['Lanzamiento rápido potenciado · 1 barra', 'Mantén I al lanzar / I + K frontal'],
-        ['Barrido bajo', 'Abajo + M'], ['Empuje frontal', 'I + M']],
+        ['Golpe cercano', 'M'], ['Golpe de escudo', 'K'], ['Esquiva hacia atrás', 'Atrás + K']],
     rock: [['Buster base', 'Mantén J y suelta'], ['Selector de armas', 'Abajo dos veces y elige dirección'],
         ['Concrete / serpiente / fuego', 'J según el kit'], ['Rolling Cutter / espada / bomba', 'M según el kit'],
         ['Beat / patrullaje', 'I / izquierda + derecha + I'], ['Rush Coil / Jet', 'K en suelo / dirección + K o K en aire'],
@@ -129,51 +109,12 @@ function clearInputs(fighter) {
     if (fighter.characterId === 'tails') fighter.chargeAt = null;
 }
 
-const essentialMoves = {
-    wily:[0,2,3], eggman:[2,5,12,13], emerl:[1,3,4], x:[0,1,3], zero:[1,2,11],
-    'megaman-zero':[1,3,4], silver:[4,6,11], chaos:[4,6,7], tails:[3,4,5],
-    'metal-sonic':[4,5,9], sonic:[1,5,6], shadow:[1,2,5], knuckles:[2,6,7],
-    bass:[1,5,6], protoman:[1,2,5], rock:[1,4,5], espio:[2,7,8]
-};
-
-const panelState = {
-    p1:{index:0,full:false},
-    p2:{index:0,full:false}
-};
-let browsingSide = 'p1';
-
-function playerPanel(active, side) {
-    const blue = side === 'p1', online = game.mode==='online';
-    const p1Keys = blue || online;
-    const state = panelState[side];
-    const team = [active,...(game.teamFighters?.[side] ?? []).filter(member=>member!==active)];
-    const fighter = team[state.index] ?? active;
-    const inputSide = online ? 'p1' : side;
-    const pad = usingXbox(inputSide), playstation = deviceFor(inputSide) === 'playstation';
+function playerPanel(fighter, side) {
+    const blue = side === 'p1';
     const panel = document.createElement('section');
-    panel.dataset.side = side;
     panel.className = blue ? 'pause-blue' : 'pause-red';
-    panel.addEventListener('focusin',()=>{ browsingSide = side; });
-    const button = (label, action, key) => {
-        const node = document.createElement('button');
-        node.type = 'button';
-        node.textContent = label;
-        node.dataset.pauseFocus = side+'-'+key;
-        node.onclick = action;
-        return node;
-    };
     const title = document.createElement('h2');
     title.textContent = fighter.characterName || fighter.characterId;
-    if (team.length > 1) {
-        const nav = document.createElement('nav');
-        nav.className = 'pause-roster';
-        nav.setAttribute('aria-label','Consultar compañero');
-        const position = document.createElement('span');
-        position.textContent = state.index === 0 ? 'En combate' : 'Reserva '+state.index;
-        nav.append(button(pad ? (playstation?'L2':'LT') : '←',()=>stepRoster(side,-1),'previous'),
-            position,button(pad ? (playstation?'R2':'RT') : '→',()=>stepRoster(side,1),'next'));
-        panel.append(nav);
-    }
     const label = document.createElement('label');
     label.textContent = blue ? 'Control azul ' : 'Control rojo ';
     const select = document.createElement('select');
@@ -184,69 +125,39 @@ function playerPanel(active, side) {
     select.addEventListener('change', () => {
         game.controlOverrides ??= {};
         game.controlOverrides[side] = select.value === 'cpu';
-        clearInputs(active);
+        clearInputs(fighter);
         applyBattleControllers();
     });
     label.append(select);
-    panel.append(title);
-    if (state.index===0 && !online) panel.append(label);
-
-    const attacks = moves[fighter.characterId] || (fighter.hasBuster ? [['Buster', 'Mantén J y suelta']] : []);
-    const rows = state.full ? [
-        ['Mover / saltar / agacharse',pad?'Cruceta o sticks · ↑ salto · ↓ agacharse':p1Keys?'A / D · W · S':'← / → · ↑ · ↓'],
-        ['Guardia / dash','Atrás / doble toque de dirección'], ...attacks
-    ] : (essentialMoves[fighter.characterId]?.map(index=>attacks[index]).filter(Boolean) ?? attacks.slice(0,3));
-    if (fighter.supportsSpin) rows.push(['Spin Dash',
-        (pad ? padSpinChord(inputSide) : 'Abajo + Botón Jet')+'. Suelta abajo para salir']);
-    if (state.full && fighter.characterId === 'rock') rows.push(['Pedir Eddie', 'Aux2 + I']);
-    if (state.full && team.length > 1) {
-        const assist = p1Keys?'U':'Apóstrofo';
-        rows.push(['Asistencia / relevo', pad
-            ? (playstation?'L1 para el personaje 2 · L2 para el personaje 3':'LB para el personaje 2 · LT para el personaje 3')+' · toca para asistencia o mantén para relevo'
-            : assist+' para el personaje 2 · Abajo + '+assist+' para el personaje 3 · toca para asistencia o mantén para relevo']);
-    }
     const list = document.createElement('dl');
-    const heading = document.createElement('h3');
-    heading.textContent = state.full ? 'Lista de movimientos' : 'Comandos esenciales';
+    const rows = [
+        ['Mover / saltar / agacharse', blue ? 'A / D · W · S' : '← / → · ↑ · ↓'],
+        ['Guardia / dash', 'Atrás / doble toque de dirección'],
+        ...(moves[fighter.characterId] || (fighter.hasBuster ? [['Buster', 'Mantén J y suelta']] : []))
+    ];
+    if (fighter.supportsSpin) rows.push(['Spin Dash', (blue?'Abajo + Espacio':'Abajo + Enter')+
+        ' para cargar. Mantén dirección al soltar abajo. En el suelo, mantén la opuesta para frenar y girar.']);
+    if (fighter.characterId === 'espio' || fighter.characterId === 'rock') {
+        rows.push(['Diagonales auxiliares', blue ? 'Q / E' : '[ / ]']);
+    }
+    if (fighter.characterId === 'rock') rows.push(['Pedir Eddie', blue ? 'E + I' : '] + Punto']);
+    if (game.teamFighters) {
+        rows.push(['Relevo', blue ? 'L' : '/']);
+        if (game.teamFighters[side]?.some(member=>member!==fighter&&member.characterId==='silver')) {
+            const assistKey=blue?'U':'Tecla de apóstrofo';
+            rows.push(['Asistencia de Silver', assistKey+' para absorción / Abajo + '+assistKey+' para empuje']);
+        }
+    }
     for (const [name, command] of rows) {
         const term = document.createElement('dt');
         const detail = document.createElement('dd');
         term.textContent = name;
-        const withAux = command.replace(/\b(?:Aux1|Aux2|Botón Jet|Espacio|[JIMKQE])\b/g, key => {
-            if (key==='Aux1'||key==='Q') return p1Keys?'Q':'[';
-            if (key==='Aux2'||key==='E') return p1Keys?'E':']';
-            if (key==='Botón Jet'||key==='Espacio') return p1Keys?'Espacio':'Enter';
-            return p1Keys?key:buttonNames[key];
-        });
-        let text = pad ? xboxCommand(command,inputSide) : withAux;
-        if (pad && fighter.supportsSpin && name !== 'Spin Dash') {
-            const crouchLight = playstation?'Abajo + ✕':'Abajo + A';
-            const alternative = playstation?'Abajo + R2 + ✕':'Abajo + RT + A';
-            text = text.replaceAll(crouchLight,alternative);
-        }
-        detail.textContent = text;
+        const withAux = command.replaceAll('Aux1', blue ? 'Q' : '[').replaceAll('Aux2', blue ? 'E' : ']').replaceAll('Botón Jet', blue ? 'Espacio' : 'Enter');
+        detail.textContent = blue ? withAux : withAux.replace(/\b[JIMK]\b/g, key => buttonNames[key]);
         list.append(term, detail);
     }
-    panel.append(heading,list,button(state.full?'Volver a comandos esenciales':'Ver los demás ataques',()=>{
-        state.full = !state.full;
-        renderPanels(side+'-moves');
-    },'moves'));
+    panel.append(title, label, list);
     return panel;
-}
-
-function stepRoster(side, delta) {
-    const count = game.teamFighters?.[side]?.length ?? 1;
-    if (count < 2) return;
-    browsingSide = side;
-    panelState[side].index = (panelState[side].index+delta+count)%count;
-    renderPanels(side+(delta<0?'-previous':'-next'));
-}
-
-function renderPanels(focusKey = document.activeElement?.dataset.pauseFocus) {
-    const panels = dialog.querySelector('.pause-panels');
-    if (!panels) return;
-    panels.replaceChildren(playerPanel(game.p1,'p1'),playerPanel(game.p2,'p2'));
-    if (focusKey) panels.querySelector('[data-pause-focus="'+focusKey+'"]')?.focus();
 }
 
 const dialog = document.createElement('dialog');
@@ -254,11 +165,7 @@ dialog.className = 'battle-pause';
 dialog.setAttribute('aria-labelledby', 'battle-pause-title');
 document.body.append(dialog);
 
-export function isBattleHelpOpen() { return dialog.open; }
-
 export function toggleBattlePause() {
-    const online = game.mode === 'online';
-    if (online && dialog.open) { dialog.close(); return; }
     if (game.paused) {
         game.paused = false;
         setCombatPaused(false);
@@ -266,20 +173,18 @@ export function toggleBattlePause() {
         dialog.close();
         return;
     }
-    if (!online) {
-        game.paused = true;
-        setCombatPaused(true);
-        music.pause();
-        clearInputs(game.p1);
-        clearInputs(game.p2);
-    }
+    game.paused = true;
+    setCombatPaused(true);
+    music.pause();
+    clearInputs(game.p1);
+    clearInputs(game.p2);
     const header = document.createElement('header');
     const title = document.createElement('h1');
     title.id = 'battle-pause-title';
-    title.textContent = online ? 'Controles · La pelea sigue' : 'Pausa';
+    title.textContent = 'Pausa';
     const resume = document.createElement('button');
     resume.type = 'button';
-    resume.textContent = online ? 'Cerrar controles' : deviceFor() === 'playstation' ? 'Continuar · ○' : usingXbox() ? 'Continuar · B' : 'Continuar · Esc';
+    resume.textContent = 'Continuar · Esc';
     resume.addEventListener('click', toggleBattlePause);
     header.append(title, resume);
     if(game.mode==='practice'){
@@ -291,22 +196,12 @@ export function toggleBattlePause() {
     }
     const panels = document.createElement('div');
     panels.className = 'pause-panels';
-    for (const state of Object.values(panelState)) Object.assign(state,{index:0,full:false});
-    browsingSide = online && game.onlineRole==='guest' ? 'p2' : 'p1';
+    panels.append(playerPanel(game.p1, 'p1'), playerPanel(game.p2, 'p2'));
     dialog.replaceChildren(header, panels);
-    renderPanels();
     dialog.showModal();
 }
 
 dialog.addEventListener('cancel', event => {
     event.preventDefault();
-    if (game.paused || game.mode==='online') toggleBattlePause();
-});
-
-dialog.addEventListener('pause-roster-step',event=>stepRoster(browsingSide,event.detail));
-window.addEventListener('input-device-change',()=>{
-    if (!dialog.open) return;
-    dialog.querySelector('header button').textContent =
-        game.mode==='online'?'Cerrar controles':deviceFor()==='playstation'?'Continuar · ○':usingXbox()?'Continuar · B':'Continuar · Esc';
-    renderPanels();
+    if (game.paused) toggleBattlePause();
 });

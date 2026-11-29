@@ -1,4 +1,3 @@
-import { SUPER_COST, SUPER_DURATION, CHAOS_CONTROL_COST } from './config.js';
 import { updatedFrame } from './fighter-update-art.js';
 import { formFrame } from './super-forms.js';
 import { drawRobotFrame } from './robot-sprites.js';
@@ -126,20 +125,15 @@ export class Shadow extends PrototypeFighter {
     this.superTapAt = -10000;
     if (!this.isGrounded || this.isBusy() || this.isIntroActive || this.isHitstunned() || this.isVulnerable) return;
     if (this.isSuperShadow) {
-      this.endSuperForm();
+      this.isSuperShadow = false;
+      this.speed = 7.5;
       return;
     }
-    if (!this.spendPower(SUPER_COST)) return;
+    if (!this.spendPower(100)) return;
     this.superChangeAt = now;
     this.isGuarding = false;
     this.isCrouching = false;
     this.vx = 0;
-  }
-
-  endSuperForm() {
-    this.isSuperShadow=false;
-    this.superEndsAt=null;
-    this.speed=7.5;
   }
 
   drawSuperChange() {
@@ -332,7 +326,6 @@ export class Shadow extends PrototypeFighter {
     const now=combatNow();
     if(this.isBusy()||this.shadowCombo||this.shadowTeleportPhase||this.chaosPhase||this.isIntroActive||this.isVulnerable||
       this.isHitstunned()||(game.mode!=='practice'&&now<(this.nightmareReadyAt??0)))return false;
-    if (!this.spendPower(CHAOS_CONTROL_COST)) return false;
     this.nightmareReadyAt=now+7500;
     this.chaosPhase='windup';this.chaosTick=0;this.chaosRadius=0;
     this.chaosTarget=null;this.chaosDamage=0;this.vx=0;this.vy=0;
@@ -613,8 +606,7 @@ ctx.strokeStyle='#cba4ff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(centerX,center
     if(this.battleTechnique)this.keys={};
     if (this.superChangeAt != null) {
       const elapsed = combatNow() - this.superChangeAt;
-      if (elapsed >= SUPER_FLASH_AT && !this.isSuperShadow) {
-        this.superEndsAt=combatNow()+SUPER_DURATION;
+      if (elapsed >= SUPER_FLASH_AT) {
         this.isSuperShadow = true;
         this.speed = 8.6;
       }
@@ -702,7 +694,7 @@ ctx.strokeStyle='#cba4ff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(centerX,center
   }
   getShadowFrameIndex(name){
     const seq=SHADOW_ANIMATIONS[name];if(!seq?.length)return 0;
-    if(name==='run')return this.shadowRunLoopTick%seq.length;
+    if(name==='run')return Math.floor(this.shadowRunLoopTick/1.375)%seq.length;
     if(name==='runStart')return Math.min(1,Math.floor(this.shadowRunStartTick/2));
     if(name==='runEnd')return Math.min(3,Math.floor((8-this.shadowRunEndTicks)/2));
     if(name==='chaosMagic'&&this.magicCharge)return Math.min(4,Math.floor(this.magicAnimTick/3));

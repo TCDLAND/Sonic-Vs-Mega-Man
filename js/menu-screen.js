@@ -1,4 +1,3 @@
-import { deviceFor, usingXbox } from './input-labels.js';
 import { ctx, canvas, game } from './state.js';
 
 const W = 1280;
@@ -90,7 +89,7 @@ export function drawModeScreen() {
     ctx.textAlign = 'center';
     ctx.fillStyle = training ? '#fff' : 'rgba(255,255,255,.65)';
     ctx.font = '700 12px system-ui, sans-serif';
-    ctx.fillText('ELIGE AMBOS EQUIPOS  •  ASISTENCIA Y RELEVO · U / LB / LT', 392, 603);
+    ctx.fillText('ELIGE AMBOS EQUIPOS  •  CAMBIA CON L', 392, 603);
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,.62)';
     ctx.font = '600 13px system-ui, sans-serif';
@@ -103,13 +102,13 @@ export function drawModeScreen() {
     ctx.fillText('PODER Y MUNICIÓN INFINITOS · CARGA INSTANTÁNEA',887,603);
     ctx.fillStyle='rgba(255,255,255,.62)';
     ctx.font='600 13px system-ui, sans-serif';
-    ctx.fillText(usingXbox()?'CRUCETA O STICK PARA CAMBIAR     •     ' + (deviceFor()==='playstation'?'✕':'A') + ' PARA ELEGIR':'A / D o ← / → PARA CAMBIAR     •     J / , / ENTER PARA ELEGIR', W / 2, 703);
+    ctx.fillText('A / D o ← / → PARA CAMBIAR     •     J / , / ENTER PARA ELEGIR', W / 2, 703);
     rounded(145, 637, 300, 40, 9, '#162945', '#83c9ff', 2);
     ctx.fillStyle = '#e4f6ff';
     ctx.font = '800 15px system-ui';
-    ctx.fillText(usingXbox()?'GUÍA DE PERSONAJES  ·  '+(deviceFor()==='playstation'?'△':'Y'):'GUÍA DE PERSONAJES  ·  G',295,663);
+    ctx.fillText('GUÍA DE PERSONAJES  ·  G',295,663);
     rounded(490,637,300,40,9,'#123c45',game.modeCursor===6?'#79ffe1':'#4ca598',game.modeCursor===6?4:2);
-    ctx.fillStyle='#d7fff6';ctx.fillText('ONLINE · 3v3 / 1v1',640,663);
+    ctx.fillStyle='#d7fff6';ctx.fillText('ONLINE · SALA 1v1',640,663);
     rounded(835,637,300,40,9,'#3d265d',game.modeCursor===5?'#dec1ff':'#9070c0',game.modeCursor===5?4:2);
     ctx.fillStyle='#f5e5ff';ctx.fillText('TORNEOS Y SIMULACIÓN',985,663);
     ctx.textAlign = 'left';
@@ -161,8 +160,6 @@ export function drawCountdown() {
 
 export function drawResultScreen() {
     backdrop(game.winner === 'draw' ? 'EMPATE' : `${game.winnerName || 'GANADOR'} GANA`, game.resultReason === 'time' ? 'TIEMPO AGOTADO • VIDA TOTAL' : 'EL COMBATE HA TERMINADO');
-    const winner = game.winner === 'p1' ? game.p1 : game.winner === 'p2' ? game.p2 : null;
-    winner?.drawVictoryPose?.(W / 2, 423);
     const cpuWon = game.mode === 'cpu' && game.winner === 'p1';
     const message = game.mode === 'ai'
         ? 'Ambos rivales guardaron lo aprendido para la siguiente pelea.'

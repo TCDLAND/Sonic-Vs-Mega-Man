@@ -1,4 +1,3 @@
-export const RED_HEALTH_FRACTION = .30;
 import { impactWind } from './wind-effects.js';
 import { combatNow } from './combat-clock.js';
 import { captureTournamentHit } from './tournament-damage.js';
@@ -106,10 +105,6 @@ function incomingSideIsGuarded(receiver, attacker, impactX) {
 
 export function dealDamage(receiver, baseDamage, options = {}) {
   const { attacker = null, attackName = 'Ataque', multiplier = 1, ignoreDefense = false } = options;
-  if (receiver.characterId === 'chaos' && options.element === 'fire') {
-    receiver.lastGuardImpact = { blocked: false, broken: false, front: false, at: combatNow() };
-    return 0;
-  }
   const interception = baseDamage > 0 && receiver.interceptIncomingHit?.(baseDamage, options);
   if (interception) {
     receiver.lastGuardImpact = { blocked: true, broken: false, front: true, shield: interception==='shield', at: combatNow() };
@@ -123,15 +118,7 @@ export function dealDamage(receiver, baseDamage, options = {}) {
     receiver.leafBlockUntil=now+530;
     if(DEBUG_COMBAT.enabled)console.log('[LEAF SHIELD] Hoja interceptó el impacto:',attackName);return 0;
   }
-  if (options.lowAttack && !options.projectile && receiver.isDrillDefending?.()) baseDamage *= .6;
-  if (receiver.kAction==='lowCounter' && options.projectile) baseDamage *= .55;
   const weakBasicShot = options.basicShot && baseDamage < 6;
-  if (weakBasicShot && baseDamage > 0 && receiver.characterId === 'knuckles' &&
-      receiver.isSpinning && receiver.spinPelletArmor > 0) {
-    receiver.spinPelletArmor--;
-    receiver.lastGuardImpact = { blocked: true, broken: false, front: true, at: combatNow() };
-    return 0;
-  }
   const lightPellet = weakBasicShot && attacker?.characterId !== 'bass' && attackName !== 'Bass Buster';
   const shieldDamage = receiver.absorbCopyShield?.(baseDamage, options) ?? baseDamage;
   if (baseDamage > 0 && shieldDamage === 0) {
@@ -150,28 +137,16 @@ export function dealDamage(receiver, baseDamage, options = {}) {
   }
   const requestedGuard = ((receiver.isGuarding && receiver.guardType) || shieldGuard) && !options.ignoreGuard;
   const guarded = Boolean(requestedGuard && incomingSideIsGuarded(receiver, attacker, options.impactX));
-  const protoShield = shieldGuard && receiver.shieldMeleeCapacity;
-  if (guarded && protoShield && options.projectile) {
-    receiver.lastGuardImpact = { blocked:true, broken:false, front:true, shield:true, at:now };
-    receiver.guardFlashUntil = now + 180;
-    receiver.addPower?.(Math.min(2,raw*.13));
-    receiver.onShieldProjectileBlock?.(baseDamage,now);
-    if (baseDamage >= 16) impactWind(receiver,raw,{...options,wind:'stormFx'},true);
-    return 0;
-  }
   let guardBroken = false;
   receiver.lastGuardImpact = { blocked: false, broken: false, at: now };
   if (guarded) {
-    const pressureKey = protoShield ? 'shieldMeleePressure' : 'guardDamage';
-    const timeKey = protoShield ? 'shieldMeleeHitAt' : 'guardLastHitAt';
-    const capacity = protoShield || GUARD_BREAK_DAMAGE;
-    if (now - (receiver[timeKey] || 0) > GUARD_COMBO_WINDOW_MS) receiver[pressureKey] = 0;
-    receiver[timeKey] = now;
-    const pressure = (receiver[pressureKey] || 0) + raw;
-    receiver[pressureKey] = weakBasicShot ? Math.min(pressure, capacity - 1) : pressure;
-    if (receiver[pressureKey] >= capacity) {
+    if (now - (receiver.guardLastHitAt || 0) > GUARD_COMBO_WINDOW_MS) receiver.guardDamage = 0;
+    receiver.guardLastHitAt = now;
+    const pressure = (receiver.guardDamage || 0) + raw;
+    receiver.guardDamage = weakBasicShot ? Math.min(pressure, GUARD_BREAK_DAMAGE - 1) : pressure;
+    if (receiver.guardDamage >= GUARD_BREAK_DAMAGE) {
       guardBroken = true;
-      receiver[pressureKey] = 0;
+      receiver.guardDamage = 0;
       receiver.guardBrokenUntil = now + GUARD_BREAK_RECOVERY_MS;
       receiver.guardBreakFlashUntil = now + 560;
       receiver.guardImpactPending = false;
@@ -194,7 +169,6 @@ export function dealDamage(receiver, baseDamage, options = {}) {
       receiver.guardImpactPending = !shieldGuard;
       receiver.guardFlashUntil = now + 180;
       receiver.lastGuardImpact = { blocked: true, broken: false, at: now };
-      receiver.addPower?.(Math.min(protoShield ? 2 : 6, raw * (protoShield ? .13 : .4)));
       if (!options.guardHandled) finalDamage = Math.round(finalDamage * (shieldGuard ? 0 : options.guardMultiplier ?? 0.15) * 100) / 100;
     }
   }
@@ -223,34 +197,12 @@ export function dealDamage(receiver, baseDamage, options = {}) {
     receiver.hitstunUntil = Math.max(receiver.hitstunUntil || 0, now + hitstunMs);
   }
   if(finalDamage>0 && typeof receiver.onDamageTaken==='function') {
-    receiver.onDamageTaken({attacker,attackName,projectile:options.projectile,damage:finalDamage,stagger:!lightPellet||guardBroken});
+    receiver.onDamageTaken({attacker,attackName,damage:finalDamage,stagger:!lightPellet||guardBroken});
   }
   impactWind(receiver,guarded?raw:finalDamage,options,guarded);
   if (finalDamage > 0) {
-    // Los tiros básicos mantienen su daño, pero casi no alimentan el medidor.
-    // Para el resto premiamos el combate activo, y damos una fracción al rival.
-    const basicShot = Boolean(options.basicShot);
-    const healthLost = healthBeforeHit - receiver.health;
-    const powerGain = healthLost * (basicShot ? 0.025 : 1.05);
-    attacker?.addPower?.(powerGain);
-    receiver?.addPower?.(healthLost * (basicShot ? 0.04 : 0.45));
-    if (!receiver.lastGuardImpact?.blocked) receiver.meterCombo = null;
-    if (attacker && !basicShot && healthLost > 0 && !receiver.lastGuardImpact?.blocked) {
-      const combo = attacker.meterCombo;
-      if (!combo || combo.target !== receiver || now - combo.lastAt > 750) {
-        attacker.meterCombo = { target: receiver, lastAt: now, attacks: new Set([attackName]), power: powerGain };
-      } else {
-        combo.lastAt = now;
-        combo.attacks.add(attackName);
-        combo.power += powerGain;
-        if (combo.attacks.size >= 3 && !combo.rewarded) {
-          attacker.addPower?.(Math.max(0, 50 - combo.power));
-          combo.rewarded = true;
-        }
-      }
-    } else if (attacker) {
-      attacker.meterCombo = null;
-    }
+    attacker?.addPower?.(finalDamage * 0.55);
+    receiver?.addPower?.(finalDamage * 0.25);
   }
 
   if (finalDamage > 0) {
@@ -272,10 +224,6 @@ export function dealDamage(receiver, baseDamage, options = {}) {
     receiver.onBlockedHit?.();
   }
 
-  receiver.recoverableHealth = receiver.health > 0
-    ? Math.max(0, Math.min(receiver.maxHealth - receiver.health,
-        (receiver.recoverableHealth || 0) + Math.max(0, healthBeforeHit - receiver.health) * RED_HEALTH_FRACTION))
-    : 0;
   const who = receiver === window.__GAME_P1__ ? 'P1' : receiver === window.__GAME_P2__ ? 'P2' : receiver.characterName || 'Fighter';
   const attackerName = attacker?.characterName || attacker?.characterId || 'Sistema';
   const msg = `${who} recibió ${finalDamage} | HP ${receiver.health}/${receiver.maxHealth ?? MAX_HEALTH}`;

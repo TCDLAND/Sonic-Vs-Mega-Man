@@ -1,7 +1,6 @@
 import { combatNow } from './combat-clock.js';
 import { captureTournamentTool } from './tournament-damage.js';
 import { worldWidth } from './config.js';
-import { X } from './x.js';
 import { initBuster, getBusterLevel } from './buster-system.js';
 import { configureCombatant, dealDamage } from './combat-system.js';
 import { PrototypeFighter } from './prototype-fighter.js';
@@ -690,7 +689,7 @@ export class FireEffect{
   if(now-last<(this.kind==='ground'?550: this.kind==='column'?400:1000))return;
   this.lastHit.set(target,now);
   const dmg=this.kind==='shot'?3:this.kind==='heat'?7:this.kind==='ground'?2:12;
-  const damage=dealDamage(target,dmg,{attacker:this.owner,attackName:'Rock FIRE '+this.kind,element:'fire',projectile:this.kind==='shot'||this.kind==='heat',impactX:this.x});if(damage>0&&!target.lastGuardImpact?.front)fireKnock(target,this.dir,this.kind==='column'?'column':this.kind==='ground'?'ground':'bullet');
+  dealDamage(target,dmg,{attacker:this.owner,attackName:'Rock FIRE '+this.kind,element:'fire',projectile:this.kind==='shot'||this.kind==='heat',impactX:this.x});if(!target.lastGuardImpact?.front)fireKnock(target,this.dir,this.kind==='column'?'column':this.kind==='ground'?'ground':'bullet');
   if(this.kind==='shot'||this.kind==='heat')this.active=false;
  }
  draw(){fireDrawFrame(this.getPixelBodyFrame());}
@@ -1112,10 +1111,7 @@ export class Rock extends PrototypeFighter {
   f._concretePreviousX=f.x;f._concretePreviousY=f.y;
  }
  handleProjectileVsConcrete(proj){
-  // Los ataques de Wily deben poder amenazar a Rock aunque haya construido
-  // concreto delante: ese muro no puede anular todas sus opciones a distancia.
-  // La colisión normal contra el cuerpo y la guardia siguen resolviéndose después.
-  if(!proj?.active||proj.owner===this||proj.owner?.characterId==='wily')return false;
+  if(!proj?.active||proj.owner===this)return false;
   for(const c of this.concretes){if(!c.isPlatform())continue;const r=c.platformRect;if(proj.x<r.x+r.w&&proj.x+proj.width>r.x&&proj.y<r.y+r.h&&proj.y+proj.height>r.y){const breaks=proj.type==='buster-x-4';c.takeDamage(proj.damage||3,{breaksConcrete:breaks});proj.active=false;return true;}}
   return false;
  }
@@ -1128,13 +1124,6 @@ export class Rock extends PrototypeFighter {
   // Sólo puede existir UN Rolling Cutter de Rock a la vez.
   if(game.projectiles.some(p=>p.active&&p.owner===this&&p.type==='rolling-cutter')||!this.spendWeaponAmmo(10))return false;
   this.cutShotActive=true;this.cutShotArc=arc;this.cutShotStartedAt=combatNow();this.cutShotSpawned=false;this.vx=0;this.isDashing=false;this.facingLocked=true;return true;
- }
- drawBusterSprite(shot, camera) {
-  if (shot.level < 1 || shot.level > 3) return false;
-  return X.prototype.drawBusterSprite.call(this, shot, camera);
- }
- drawShotSprite(shot, camera, key, frame) {
-  return X.prototype.drawShotSprite.call(this, shot, camera, key, frame);
  }
  onBusterFired(level){
   const now=combatNow();this.fireStartedAt=now;this.fireUntil=now+260;
@@ -1240,7 +1229,7 @@ export class Rock extends PrototypeFighter {
   for(const c of this.concretes)c.tryHit(receiver);
   for(const fx of this.fireEffects)fx.tryHit(receiver);
   for(const b of this.bombs)b.tryHit(receiver);for(const sn of this.snakes)sn.tryHit(receiver);this.leafShield?.tryHit(receiver);
-  if(this.swordCasting&&!this.swordHit){const e=combatNow()-this.swordCastAt;if(e>=70&&e<360){const body=this._frame();const target=receiver?.getPixelBodyFrame?.(this.x+this.width/2);if(body&&target){const sword={...body,img:SWORD_FX};if(opaqueFramesOverlap(sword,target,null,1)){const damage=dealDamage(receiver,12,{attacker:this,attackName:'Flame Sword',element:'fire',impactX:this.x+this.width/2,impactY:this.y+this.height*.45});if(damage>0&&!receiver.lastGuardImpact?.front)fireKnock(receiver,this.facingDirection,'column');this.swordHit=true;}}}}
+  if(this.swordCasting&&!this.swordHit){const e=combatNow()-this.swordCastAt;if(e>=70&&e<360){const body=this._frame();const target=receiver?.getPixelBodyFrame?.(this.x+this.width/2);if(body&&target){const sword={...body,img:SWORD_FX};if(opaqueFramesOverlap(sword,target,null,1)){dealDamage(receiver,12,{attacker:this,attackName:'Flame Sword',element:'fire',impactX:this.x+this.width/2,impactY:this.y+this.height*.45});if(!receiver.lastGuardImpact?.front)fireKnock(receiver,this.facingDirection,'column');this.swordHit=true;}}}}
   if(!receiver||!this.slashActive||this.slashHit)return;
   const elapsed=combatNow()-this.slashStartedAt;if(elapsed<170||elapsed>=255)return; // frame 3 (indice 2)
   const f=this._frame();if(!f)return;

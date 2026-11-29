@@ -1,14 +1,10 @@
-import { drawCombatHud, tickReserveHealth } from './combat-hud.js';
-import { pollXboxPads } from './xbox-pad.js';
-import { tickAssistKeys } from './input.js?v=knuckles-moves-3';
-import { drawTeamAssists, tickTeamAssists, interceptTeamAssist } from './team-assists.js';
+import { drawTeamAssists, tickTeamAssists, interceptTeamAssist, teamAssistStatus, canAssist } from './team-assists.js';
 import { drawWind, emitWind } from './wind-effects.js';
 import { pollStagePad } from './battle-stages.js';
 import { tickSonicWalk, drawMetalDialogue } from './sonic-chapter.js';
 import { music } from './music.js';
 import { tickAdventure } from './story-platform.js';
 import { drawEggAssists, updateEggAssists } from './eggman.js';
-import { drawEggmanSupports, updateEggmanSupports, hitEggmanSupport, hitEggmanSupportByProjectile } from './eggman-supports.js';
 import { drawSilverAssists, updateSilverAssists, handleSilverAssistShot } from './silver.js';
 import { drawChaosChoices } from './chaos.js';
 import { combatNow, setSimulatedCombatTime } from './combat-clock.js';
@@ -21,13 +17,13 @@ import { game, ctx, canvas, tongueCtx } from './state.js';
 import { storyStage, showStoryResult, pollStoryPad } from './story-mode.js';
 import { bgImage, trebleSprite1, bassSprite3 } from './assets.js';
 import { drawSelectionScreen } from './selection.js';
-import { drawCountdown, drawModeScreen, drawResultScreen } from './menu-screen.js?v=online-3v3-2';
-import { setupInput } from './input.js?v=knuckles-moves-3';
+import { drawCountdown, drawModeScreen, drawResultScreen } from './menu-screen.js';
+import { setupInput } from './input.js';
 import { switchTeamFighter } from './battle.js?v=team3-1';
 import { getCellCoords } from './utils.js';
 import { drawTrebleFrame, TREBLE_BULLET_IMPACT_A, TREBLE_BULLET_IMPACT_B } from './bass.js';
 import { dealDamage, DEBUG_COMBAT } from './combat-system.js';
-import { tournamentSimulationActive, tournamentSimulationPaused, tournamentResult, interruptTournamentSimulation, sampleTournamentMemory, startTournament, cancelTournament, tournamentRunning, skipCurrentSimulationCombat } from './tournament.js?v=round-robin-unique-pairs-1';
+import { tournamentSimulationActive, tournamentSimulationPaused, tournamentResult, interruptTournamentSimulation } from './tournament.js';
 import { HIGHWAY_WALLS, landOnStagePlatform } from './wall-system.js';
 import { checkSonicDashAttack, checkSonicRocketAttack } from './sonic.js';
 import {
@@ -102,7 +98,6 @@ function updateTrebleBullets(p1, p2) {
         }
 
         const target = projectileOpponent(bullet.owner, p1, p2);
-        if (target && bullet.active && hitEggmanSupportByProjectile(bullet,target)) return;
         if (target && bullet.active && !target.handleProjectileVsEddie?.(bullet)) {
             const ry = target.getCurrentY();
             const rh = target.getCurrentHeight();
@@ -112,7 +107,6 @@ function updateTrebleBullets(p1, p2) {
                 bullet.y < ry + rh &&
                 bullet.y + bullet.height > ry
             ) {
-                if (target.reflectDrillProjectile?.(bullet)) return;
                 if (bullet.charged && !target.isGuarding) {
                     bullet.effectActive = true;
                     bullet.effectTimer = 0;
@@ -184,7 +178,6 @@ function updateTrebles(p1, p2) {
         const ch = treble.height;
 
         if (cx < tx + tw && cx + cw > tx && cy < ty + th && cy + ch > ty) {
-            if(hitEggmanSupport(target,treble.owner,{x:cx,y:cy,w:cw,h:ch},treble.state.startsWith('attack')?10:3))return;
             if (treble.state === "following") {
                 dealDamage(target, 3, { attacker: treble.owner, attackName: 'Treble contacto', impactX: treble.x });
                 treble.contactCooldown = 60;
@@ -239,6 +232,141 @@ function updateCountdown(now) {
     }
 }
 
+function drawPowerBars(p1, p2) {
+    const draw = (fighter, x, color, alignRight = false) => {
+        const width = 330, y = 18, height = 13;
+        const ratio = Math.max(0, Math.min(1, (fighter.power || 0) / (fighter.maxPower || 100)));
+        ctx.save();
+        ctx.fillStyle = 'rgba(4,7,18,.84)';
+        ctx.fillRect(x - 5, y - 5, width + 10, 39);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, width, height);
+        ctx.fillStyle = '#151a2b';
+        ctx.fillRect(x + 2, y + 2, width - 4, height - 4);
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = ratio >= 1 ? 14 : 5;
+        const fillWidth = (width - 4) * ratio;
+        ctx.fillRect(alignRight ? x + width - 2 - fillWidth : x + 2, y + 2, fillWidth, height - 4);
+        ctx.shadowBlur = 0;
+        if (fighter.maxPower>100) {
+            ctx.fillStyle='#151a2b';
+            for (let value=100;value<fighter.maxPower;value+=100) ctx.fillRect(x+width*value/fighter.maxPower-1,y,2,height);
+        }
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = alignRight ? 'right' : 'left';
+        ctx.font = '800 11px system-ui, sans-serif';
+        ctx.fillText(`${fighter.superSilver ? 'SUPER SILVER' : fighter.superSonic ? 'SUPER SONIC' : fighter.isSuperShadow ? 'SUPER SHADOW' : fighter.characterName || fighter.characterId}  •  PODER ${Math.floor(fighter.power || 0)} / ${fighter.maxPower || 100}`, alignRight ? x + width : x, y + 31);
+        if (fighter.maxFuel) {
+            const fuel=fighter.fuel/fighter.maxFuel, gaugeWidth=108;
+            const gaugeX=alignRight?x+width-gaugeWidth:x;
+            ctx.fillStyle='#202638';
+            ctx.fillRect(gaugeX,y+48,gaugeWidth,5);
+            ctx.fillStyle=fuel<.18?'#ff745a':'#ffc45a';
+            ctx.fillRect(alignRight?gaugeX+gaugeWidth*(1-fuel):gaugeX,y+48,gaugeWidth*fuel,5);
+            ctx.fillText('COMBUSTIBLE '+Math.floor(fighter.fuel)+'%',alignRight?gaugeX-8:gaugeX+gaugeWidth+8,y+54);
+        }
+        if (fighter.weaponLabel) {
+            ctx.fillStyle='#aef5f2';
+            ctx.fillText(fighter.weaponLabel,alignRight ? x + width : x,y+45);
+        }
+        if (fighter.shieldMaxIntegrity) {
+            const integrity=fighter.shieldIntegrity/fighter.shieldMaxIntegrity;
+            const broken=fighter.shieldBrokenUntil>combatNow();
+            const label=broken?'ESCUDO ROTO':'ESCUDO '+Math.ceil(integrity*100)+'%';
+            ctx.fillStyle=broken?'#ff8b7e':integrity<.35?'#ffc96b':'#a4ffbe';
+            ctx.fillText(label,alignRight?x+width:x,y+58);
+        }
+        if (fighter.leafShield && !fighter.leafShield.thrown &&
+            (fighter.leafShield.active || fighter.leafBlockUntil>combatNow())) {
+            const leaves=fighter.leafShield.leaves.filter(leaf=>leaf.alive).length;
+            ctx.fillStyle=fighter.leafBlockUntil>combatNow()?'#fff4a8':'#a4ffbe';
+            ctx.fillText('LEAF SHIELD '+leaves+'/4',alignRight?x+width:x,y+58);
+        }
+        ctx.restore();
+    };
+    draw(p1, 34, '#25aaff');
+    draw(p2, 916, '#ff4267', true);
+}
+
+function drawTeamStocks() {
+    if (!['team', 'story'].includes(game.mode) || !game.teamFighters?.p1) return;
+    const reserve = game.teamFighters.p1.some((fighter, index) =>
+        index !== game.teamActiveIndex.p1 && fighter.health > 0);
+    const seconds = Math.max(0, Math.ceil(((game.tagCooldowns.p1 || 0) - combatNow()) / 1000));
+    const label = !reserve ? 'SIN RELEVO' : seconds > 0 ? `RELEVO EN ${seconds} s` : 'L · CAMBIAR PELEADOR';
+    ctx.save();
+    ctx.fillStyle = '#a9ddff';
+    ctx.font = '800 11px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, 34, game.p1.maxFuel?142:67);
+    for (const side of ['p1','p2']) {
+        const {slots,seconds:assistSeconds}=teamAssistStatus(side);
+        if (!slots.length) continue;
+        const blue=side==='p1', key=blue?'U':"’";
+        const names=slots.map(f=>f.health<=0?'KO':canAssist(f)?(f.characterName||f.characterId):'—');
+        ctx.textAlign=blue?'left':'right';
+        ctx.fillStyle=blue?'#a9ddff':'#ff9eb1';
+        ctx.fillText(assistSeconds?('ASISTENCIA EN '+assistSeconds+' s'):key+' '+names[0]+'  /  ABAJO + '+key+' '+(names[1]??'·'),
+            blue?34:1246,126);
+    }
+    ctx.restore();
+}
+
+function drawHealthBars(p1, p2) {
+    const sides = [
+        { side: 'p1', fighter: p1, x: 34, color: '#25aaff', alignRight: false },
+        { side: 'p2', fighter: p2, x: 916, color: '#ff4267', alignRight: true }
+    ];
+    for (const item of sides) {
+        const team = game.teamFighters?.[item.side];
+        const fighters = team?.length ? team : [item.fighter];
+        const x = item.x, y = 86, width = 330, height = 17, gap = fighters.length > 1 ? 4 : 0;
+        const segmentWidth = (width - gap * (fighters.length - 1)) / fighters.length;
+        ctx.save();
+        ctx.fillStyle = 'rgba(4,7,18,.88)';
+        ctx.fillRect(x - 5, 78, width + 10, 39);
+        ctx.fillStyle = item.color;
+        ctx.textAlign = item.alignRight ? 'right' : 'left';
+        ctx.font = '800 10px system-ui, sans-serif';
+        ctx.fillText(fighters.length > 1 ? `${item.side.toUpperCase()} • EQUIPO` : (item.fighter.characterName || item.fighter.characterId), item.alignRight ? x + width : x, 84);
+        fighters.forEach((fighter, index) => {
+            const sx = x + index * (segmentWidth + gap);
+            const ratio = Math.max(0, Math.min(1, fighter.health / fighter.maxHealth));
+            ctx.fillStyle = '#202638';
+            ctx.fillRect(sx, y, segmentWidth, height);
+            ctx.fillStyle = ratio > .5 ? '#39e66b' : ratio > .25 ? '#ffbf35' : '#ff455d';
+            ctx.fillRect(sx, y, Math.max(0, segmentWidth * ratio), height);
+            if (fighters.length > 1) {
+                if (index > 0) { ctx.fillStyle = '#050812'; ctx.fillRect(sx - gap, y, gap, height); }
+                ctx.fillStyle = '#fff';
+                ctx.font = '700 9px system-ui, sans-serif';
+                ctx.textAlign = item.alignRight ? 'right' : 'left';
+                const name = `${index === game.teamActiveIndex[item.side] ? '▶ ' : ''}${fighter.characterName || fighter.characterId}`;
+                ctx.fillText(name, item.alignRight ? sx + segmentWidth : sx, y + height + 12);
+            } else {
+                ctx.fillStyle = '#fff';
+                ctx.font = '700 10px system-ui, sans-serif';
+                ctx.textAlign = item.alignRight ? 'right' : 'left';
+                ctx.fillText(`${Math.ceil(fighter.health)} / ${fighter.maxHealth}`, item.alignRight ? x + width : x, y + height + 12);
+            }
+        });
+        const rock = fighters.find((fighter) => fighter.characterId === 'rock' && fighter.weaponSet !== 'base');
+        if (rock) {
+            const ammo = Math.max(0, Math.min(100, rock.weaponAmmo?.[rock.weaponSet] ?? 0));
+            const ammoX = item.alignRight ? x + width - 112 : x;
+            ctx.fillStyle = '#111827'; ctx.fillRect(ammoX, 123, 112, 9);
+            ctx.fillStyle = item.color; ctx.fillRect(ammoX, 123, 112 * ammo / 100, 9);
+            ctx.fillStyle = '#fff'; ctx.font = '700 9px system-ui, sans-serif';
+            ctx.textAlign = item.alignRight ? 'right' : 'left';
+            const kit = { cut_concrete: 'CUT/CONCRETE', fire: 'FIRE', leaf_snake: 'LEAF/SNAKE' }[rock.weaponSet] || rock.weaponSet;
+            ctx.fillText(`${kit} • AMMO ${Math.floor(ammo)}`, item.alignRight ? x + width : x, 142);
+        }
+        ctx.restore();
+    }
+}
+
 function drawTagEffects(now) {
     game.tagEffects = game.tagEffects.filter((effect) => now - effect.startedAt < effect.duration);
     for (const effect of game.tagEffects) {
@@ -250,14 +378,6 @@ function drawTagEffects(now) {
         const worldX = start + (end - start) * phase;
         const x = worldX - game.cameraX;
         const y = 600 - 78;
-        if (outgoing && !effect.knockout && effect.outgoing) {
-            const rival = game[effect.side === 'p1' ? 'p2' : 'p1'];
-            ctx.save();
-            ctx.globalAlpha = 1-phase;
-            ctx.translate(worldX-effect.outgoing.x,0);
-            effect.outgoing.draw(rival.x);
-            ctx.restore();
-        }
         const color = effect.side === 'p1' ? '#28aaff' : '#ff3e65';
         ctx.save();
         ctx.shadowColor = color;
@@ -453,10 +573,6 @@ function gameLoop(time = performance.now(), render = true) {
         }
 
         // Chaos Control congela al rival; el propio Shadow sigue activo.
-        const formTime = combatNow();
-        for (const fighter of game.teamFighters ? [...game.teamFighters.p1,...game.teamFighters.p2] : [p1,p2]) {
-            if (fighter.superEndsAt != null && formTime >= fighter.superEndsAt) fighter.endSuperForm();
-        }
         const oldFeet=[p1.y+p1.height,p2.y+p2.height];
         const grabbedBy = (target, opponent) => opponent.grabConnected &&
             !opponent.grabThrown && opponent.grabTarget === target;
@@ -469,16 +585,10 @@ function gameLoop(time = performance.now(), render = true) {
                 landOnStagePlatform(p2,oldFeet[1],game.battleStage.platforms);
         }
         const now = combatNow();
-        tickAssistKeys(now);
-        p1 = game.p1; p2 = game.p2;
-        tickReserveHealth(now);
         updateCountdown(now);
         const canFight = game.countdown?.phase === '0' || game.countdown?.phase === 'go';
-        if (canFight && game.roundSeconds !== null && game.roundEndsAt === null) {
-            game.roundEndsAt = now + game.roundSeconds * 1000;
-        }
-        const remaining = game.roundEndsAt === null ? game.roundSeconds :
-            Math.max(0,Math.ceil((game.roundEndsAt - now) / 1000));
+        if (canFight && game.mode!=='practice' && game.roundEndsAt === null) game.roundEndsAt = now + (game.tournamentSeconds??99)*1000;
+        const remaining = game.roundEndsAt === null ? (game.tournamentSeconds??99) : Math.max(0, Math.ceil((game.roundEndsAt - now) / 1000));
         game.cpuAgentP1?.update(p2, p1, canFight);
         game.cpuAgentP2?.update(p1, p2, canFight);
         if (game.teamFighters) {
@@ -505,13 +615,12 @@ function gameLoop(time = performance.now(), render = true) {
             checkBulletsVsProjectiles();
         }
         updateSilverAssists();
-        if (canFight && !p1.shadowFrozenBy && !p2.shadowFrozenBy) { updateEggAssists(); updateEggmanSupports(); tickTeamAssists(); }
+        if (canFight && !p1.shadowFrozenBy && !p2.shadowFrozenBy) { updateEggAssists(); tickTeamAssists(); }
         game.projectiles.forEach((proj) => {
             if (!proj.active) return;
             if (render) proj.draw(game.cameraX);
             if (proj.collisionDisabled) return;
             const target = projectileOpponent(proj.owner, p1, p2);
-            if (target?.interceptFlyingShield?.(proj)) return;
             if (target && (handleSilverAssistShot(proj,target) || interceptTeamAssist(proj,target) || target.interceptSilverShot?.(proj))) return;
             if (!target || target.handleProjectileVsEddie?.(proj) || target.handleProjectileVsConcrete?.(proj)) return;
             const targetBounds = target.getCurrentBounds?.(proj.owner.x + proj.owner.width / 2) || {x:target.x,y:target.getCurrentY(),w:target.width,h:target.getCurrentHeight()};
@@ -524,7 +633,6 @@ function gameLoop(time = performance.now(), render = true) {
             const hitsShield = target.shieldIntersects?.(hitRect);
             if (proj.active && !proj.hitFighters?.has(target) && (hitsShield || (proj.x < targetBounds.x + targetBounds.w && proj.x + proj.width > targetBounds.x &&
                 proj.y < targetY + targetH && proj.y + proj.height > targetY && projectilePixelHit))) {
-                if (target.reflectDrillProjectile?.(proj)) return;
                 if (target.blocksProjectile?.()) { proj.active = false; return; }
                 if (target.isSpinDashActive && resolveSpinVsProjectile(target, proj)) return;
                 dealDamage(target, proj.damage, { attacker: proj.owner, attackName: proj.type || 'Proyectil', element: proj.element, basicShot: proj.basicShot, impactX: proj.x + proj.width / 2, projectile: true, hitRect });
@@ -540,7 +648,6 @@ function gameLoop(time = performance.now(), render = true) {
             if (!bullet.active) return;
             if (render) bullet.draw(game.cameraX);
             const target = projectileOpponent(bullet.owner, p1, p2);
-            if (target?.interceptFlyingShield?.(bullet)) return;
             if (target && (handleSilverAssistShot(bullet,target) || interceptTeamAssist(bullet,target) || target.interceptSilverShot?.(bullet))) return;
             if (!target || target.handleProjectileVsEddie?.(bullet) || target.handleProjectileVsConcrete?.(bullet)) return;
             checkBassBulletCollision(bullet, target);
@@ -570,27 +677,19 @@ function gameLoop(time = performance.now(), render = true) {
         // Cualquier ataque directo bloqueado conserva el chip damage y corta su empuje.
         for (const fighter of [p1, p2]) if (fighter.guardImpactPending) {
             fighter.guardImpactPending = false;
-            fighter.vx = 0;
-            if (!fighter.airGuardHeld) {
-                fighter.vy = 0;
-                fighter.isGrounded = true;
-            }
+            fighter.vx = 0; fighter.vy = 0; fighter.isGrounded = true;
             fighter.wasInAirFromKnockback = false; fighter.knockbackAirTimer = 0;
             fighter.isVulnerable = false; fighter.vulnerableTimer = 0;
         }
 
-        let waitingForReplacement = false;
         if (game.teamFighters) {
-            for (const side of ['p1','p2']) {
-                const fallen = game[side];
-                if (fallen.health > 0 || !game.teamFighters[side].some(member=>member.health>0)) continue;
-                fallen.koAt ??= now;
-                for (const key of Object.keys(fallen.keys)) fallen.keys[key] = false;
-                if (now-fallen.koAt < 420) waitingForReplacement = true;
-                else switchTeamFighter(side, { knockout: true });
+            let swapped = false;
+            if (p1.health <= 0) swapped = switchTeamFighter('p1', { knockout: true }) || swapped;
+            if (p2.health <= 0) swapped = switchTeamFighter('p2', { knockout: true }) || swapped;
+            if (swapped) {
+                p1 = game.p1; p2 = game.p2;
+                window.__GAME_P1__ = p1; window.__GAME_P2__ = p2;
             }
-            p1 = game.p1; p2 = game.p2;
-            window.__GAME_P1__ = p1; window.__GAME_P2__ = p2;
         }
 
         if (render) {
@@ -615,7 +714,6 @@ function gameLoop(time = performance.now(), render = true) {
         drawTagEffects(combatNow());
         drawSilverAssists();
         drawEggAssists();
-        drawEggmanSupports();
         drawTeamAssists();
         for (const fighter of [p1,p2]) {
             const dash=fighter.isDashing || fighter.isSpinDashActive || !!fighter.airDash;
@@ -638,9 +736,9 @@ function gameLoop(time = performance.now(), render = true) {
         if (p2.characterId === 'cut' && p2.isIntroActive) {
                 return;
         }
-
-
-        drawCombatHud(now, remaining ?? '∞');
+        drawPowerBars(p1, p2);
+        drawTeamStocks();
+        drawHealthBars(p1, p2);
         for (const [fighter,x] of [[p1,34],[p2,916]]) if(fighter.characterId==='wily') {
             ctx.save();
             ctx.fillStyle='#161b2a';
@@ -660,13 +758,23 @@ function gameLoop(time = performance.now(), render = true) {
         drawGuardEffects(p1,p2);
         drawOffscreenFighter(p1, '#a9ddff');
         drawOffscreenFighter(p2, '#ff9eb1');
+        ctx.save();
+        ctx.font = '900 36px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = '#101627';
+        ctx.lineWidth = 5;
+        const clockLabel=game.mode==='practice'?'∞':String(remaining);
+        ctx.strokeText(clockLabel, canvas.width / 2, 98);
+        ctx.fillText(clockLabel, canvas.width / 2, 98);
+        ctx.restore();
         drawCountdown();
         if (canFight) {
             ctx.save();
             ctx.font = '700 12px system-ui';
             ctx.textAlign = 'center';
             ctx.fillStyle = '#e1efff';
-            ctx.fillText(game.mode==='online'?'ESC · CONTROLES':'ESC · PAUSA', canvas.width / 2, 120);
+            ctx.fillText('ESC · PAUSA', canvas.width / 2, 120);
             ctx.restore();
         }
 
@@ -676,14 +784,13 @@ function gameLoop(time = performance.now(), render = true) {
             p1.health > 0 && p2.health <= p2.maxHealth * .20;
         if (game.mode==='practice') {
             for(const fighter of [p1,p2]) if(fighter.health<=0) fighter.health=fighter.maxHealth;
-        } else if (emerlRetreat || remaining === 0 || (!waitingForReplacement && (p1.health <= 0 || p2.health <= 0))) {
+        } else if (emerlRetreat || remaining === 0 || p1.health <= 0 || p2.health <= 0) {
             const totalHealth = (side) => (game.teamFighters?.[side] || [game[side]])
                 .reduce((total, fighter) => total + Math.round(Math.max(0, fighter.health) * 100), 0);
             const blue = totalHealth('p1'), red = totalHealth('p2');
             game.resultReason = remaining === 0 ? 'time' : 'ko';
             game.winner = emerlRetreat ? 'p1' : remaining === 0 ? (blue === red ? 'draw' : blue > red ? 'p1' : 'p2') : p1.health <= 0 && p2.health <= 0 ? 'draw' : p1.health <= 0 ? 'p2' : 'p1';
             const winner = game.winner === 'p1' ? p1 : game.winner === 'p2' ? p2 : null;
-            if (winner?.drawVictoryPose) winner.victoryAt = combatNow();
             game.winnerName = !winner ? 'EMPATE' : game.teamFighters
                 ? (game.winner === 'p1' ? 'EQUIPO AZUL' : 'EQUIPO ROJO') : winner.characterName;
             const p1Won = game.winner === 'draw' ? null : game.winner === 'p1';
@@ -714,10 +821,8 @@ function gameLoop(time = performance.now(), render = true) {
 }
 
 function frameDriver(time) {
-    sampleTournamentMemory(time);
-    if (!tournamentSimulationActive()) pollXboxPads();
     if (!tournamentSimulationActive()) gameLoop(time);
-    else if (!game.paused && !tournamentSimulationPaused()) {
+    else if (!game.paused && !tournamentSimulationPaused() && !document.hidden) {
         const render=!game.quietSimulation;
         const deadline=performance.now()+(render?9:5);
         try {
@@ -735,20 +840,4 @@ function frameDriver(time) {
 }
 
 setupInput();
-if(new URLSearchParams(location.search).has('simulationLane')) {
-    window.addEventListener('message',event=>{
-        if(event.source!==window.parent||event.origin!==location.origin)return;
-        if(event.data?.type==='svmm-simulation-start'&&!tournamentRunning()) {
-            startTournament({kind:'roundRobin',roster:event.data.roster,lanePairs:event.data.lanePairs,
-                laneId:event.data.laneId,total:1,teamSize:1,simulate:true,concurrency:2,
-                uniquePairs:Boolean(event.data.uniquePairs),unlimitedTime:Boolean(event.data.unlimitedTime)});
-        } else if(event.data?.type==='svmm-simulation-skip-combat'&&
-            event.data.laneId===Number(new URLSearchParams(location.search).get('lane'))) {
-            skipCurrentSimulationCombat();
-        } else if(event.data?.type==='svmm-simulation-stop'&&tournamentRunning()) cancelTournament();
-    });
-    window.addEventListener('load',()=>window.parent.postMessage({
-        type:'svmm-simulation-lane-ready',laneId:Number(new URLSearchParams(location.search).get('lane'))
-    },location.origin),{once:true});
-}
 requestAnimationFrame(frameDriver);

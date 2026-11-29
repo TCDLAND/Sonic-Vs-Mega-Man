@@ -21,7 +21,7 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
 function defaultProfile() {
     return {
-        scores: { approach: 0, guard: 0, jab: 0, heavy: 0, kick: 0, spin: 0, chaos: 0, magic: 0, roam: 0, teleport: 0, bass_shot: 0, bass_diagonal: 0, treble: 0, treble_bison: 0, knuckles_miner: 0, knuckles_grab: 0, rock_concrete: 0, rock_cutter: 0, rock_claw: 0, rock_fire: 0, buster: 0, brake: 0, sonic_rocket: 0 },
+        scores: { approach: 0, guard: 0, jab: 0, heavy: 0, kick: 0, spin: 0, chaos: 0, magic: 0, roam: 0, teleport: 0, bass_shot: 0, bass_diagonal: 0, treble: 0, treble_bison: 0, knuckles_miner: 0, knuckles_grab: 0, rock_concrete: 0, rock_fire: 0, buster: 0, brake: 0, sonic_rocket: 0 },
         wins: 0, losses: 0, draws: 0, hits: 0, blocks: 0, matches: 0, penalties: 0
     };
 }
@@ -248,23 +248,23 @@ export class CpuFighter {
                 }
                 return true;
             }
-            if (player.characterId === 'bass' && player.isAttacking() && distance > 175 && distance < 720 &&
+            if (player.characterId === 'bass' && distance > 175 && distance < 720 &&
                 now >= this.characterCooldownUntil && cpu.startMiner()) {
                 this.recordAction('knuckles_miner'); wait(1200); return true;
             }
-            if (cpu.isGrounded && player.isGrounded && distance > 112) {
-                this.setMovement(cpu, toward === cpu.controls.left, toward === cpu.controls.right);
-                return true;
-            }
+            if (distance > 300) { this.setMovement(cpu, toward === cpu.controls.left, toward === cpu.controls.right, false); return true; }
             this.setMovement(cpu, false, false, false);
             if (now < this.characterCooldownUntil) return true;
+            if (!cpu.minerPhase && cpu.isGrounded && distance > 80 && distance < 300 && this.random() < .46 && cpu.startMiner()) {
+                this.recordAction('knuckles_miner'); wait(2300); return true;
+            }
             if (cpu.isGrounded && distance < cpu.width * .88 && (player.isGuarding || this.random() < .4) && cpu.startGrab()) {
                 this.recordAction('knuckles_grab'); wait(1500); return true;
             }
             if (!player.isGrounded && distance < 220 && cpu.startUpper()) { this.recordAction('kick'); wait(1000); return true; }
             if (distance < 120 && cpu.startPunch2()) { this.recordAction('heavy'); wait(700); return true; }
             if (distance < 260 && player.isGrounded && cpu.startFloorPunch()) { this.recordAction('knuckles_miner'); wait(1200); return true; }
-            if (!cpu.isGrounded && !cpu.glide && distance < 260) cpu.startGlide(towardRight ? 1 : -1);
+            if (!cpu.isGrounded && !cpu.glide && distance < 260) cpu.startGlide(cpu.facingDirection);
             else if (cpu.glide && !cpu.glideAttack && distance < 180) cpu.attackFromGlide();
             return true;
         }
@@ -290,65 +290,6 @@ export class CpuFighter {
                     : distance < 780 && cpu.startGreen(this.random() < .25 ? 'bomb' : 'snake');
             } else if (distance < 130) used = cpu.startEmerlMove('punch');
             if (used) { wait(780); return true; }
-        }
-        if (cpu.characterId === 'rock' && player.characterId === 'wily') {
-            const master=player.robotId||'cut';
-            const dir=towardRight?1:-1;
-            const airborne=!player.isGrounded;
-            const attack=(started,name,cooldown)=>{
-                if(!started)return false;
-                this.recordAction(name);wait(cooldown);return true;
-            };
-            if (now < this.characterCooldownUntil) {
-                const preferred=master==='guts'?330:master==='heat'?245:195;
-                const advance=distance>preferred+80,retreat=distance<preferred-75;
-                this.setMovement(cpu,advance&&dir<0||retreat&&dir>0,advance&&dir>0||retreat&&dir<0,
-                    false,cpu.isGrounded&&hasIncomingProjectile(player,cpu)&&this.random()<.16);
-                return true;
-            }
-            if (cpu.isBusy()) return true;
-            let used=false;
-            if (master==='cut') {
-                if (distance<125 && cpu.isGrounded) {
-                    if(cpu.weaponSet!=='fire')cpu.selectWeaponSet('fire');
-                    used=attack(airborne?cpu.startFlameSword():cpu.startSlashClaw(),
-                        airborne?'rock_fire':'rock_claw',airborne?1450:620);
-                } else if(distance<365&&cpu.weaponAmmo?.cut_concrete>10) {
-                    if(cpu.weaponSet!=='cut_concrete')cpu.selectWeaponSet('cut_concrete');
-                    used=attack(cpu.startRollingCutter(airborne?'upper':'lower'),'rock_cutter',920);
-                } else if(distance<820&&cpu.weaponAmmo?.fire>2) {
-                    if(cpu.weaponSet!=='fire')cpu.selectWeaponSet('fire');
-                    used=attack(cpu.startFireShot(),'rock_fire',520);
-                }
-            } else if (master==='guts') {
-                if(distance<155&&cpu.isGrounded) {
-                    if(cpu.weaponSet!=='fire')cpu.selectWeaponSet('fire');
-                    used=attack(cpu.startFlameSword(),'rock_fire',1450);
-                    if(!used)used=attack(cpu.startSlashClaw(),'rock_claw',620);
-                } else if(distance<390&&cpu.weaponAmmo?.fire>=14&&this.random()<.42) {
-                    if(cpu.weaponSet!=='fire')cpu.selectWeaponSet('fire');
-                    used=attack(cpu.startHeatFire(),'rock_fire',1550);
-                } else if(distance<850&&cpu.weaponAmmo?.fire>2) {
-                    if(cpu.weaponSet!=='fire')cpu.selectWeaponSet('fire');
-                    used=attack(cpu.startFireShot(),'rock_fire',540);
-                }
-            } else {
-                if(distance<145&&cpu.isGrounded) {
-                    used=attack(cpu.startSlashClaw(),'rock_claw',620);
-                } else if(distance<440&&cpu.weaponAmmo?.cut_concrete>10) {
-                    if(cpu.weaponSet!=='cut_concrete')cpu.selectWeaponSet('cut_concrete');
-                    used=attack(cpu.startRollingCutter(airborne?'upper':'lower'),'rock_cutter',920);
-                } else if(distance<800&&cpu.weaponAmmo?.leaf_snake>=8) {
-                    if(cpu.weaponSet!=='leaf_snake')cpu.selectWeaponSet('leaf_snake');
-                    used=attack(cpu.startGreen('snake'),'rock_fire',1150);
-                }
-            }
-            if(used){this.setMovement(cpu,false,false,false);return true;}
-            const preferred=master==='guts'?330:master==='heat'?245:195;
-            const advance=distance>preferred+80,retreat=distance<preferred-75;
-            this.setMovement(cpu,advance&&dir<0||retreat&&dir>0,advance&&dir>0||retreat&&dir<0,
-                false,cpu.isGrounded&&distance>preferred+220&&this.random()<.035);
-            return true;
         }
         if (cpu.characterId === 'rock') {
             if (player.characterId === 'rock') {
@@ -495,29 +436,14 @@ export class CpuFighter {
             if (cpu.isBusy()) return true;
             const direction=towardRight?1:-1;
             if (this.refuelEggmobile(cpu)) return true;
-            const airborne=!player.isGrounded;
-            if (now>=this.characterCooldownUntil) {
-                let supportUsed=false;
-                if (airborne && distance<620 && !game.eggBuzzer && now>=(cpu.eggBuzzerReadyAt||0)) {
-                    supportUsed=cpu.summonBuzzer(player);
-                    if(supportUsed)this.recordAction('egg_buzzer');
-                } else if (!airborne && distance>230 && distance<720 && !game.eggMotobug && now>=(cpu.eggMotobugReadyAt||0) && this.random()<.20) {
-                    supportUsed=cpu.summonMotobug(player);
-                    if(supportUsed)this.recordAction('egg_motobug');
-                } else if (!cpu.eggPawn || now>=(cpu.eggPawn.orderReadyAt||0)) {
-                    const order=distance<210?'drill':distance<510?'weapon':'bomb';
-                    supportUsed=cpu.commandEggPawn(order,player);
-                    if(supportUsed)this.recordAction('egg_pawn_'+order);
-                }
-                if(supportUsed)this.characterCooldownUntil=now+650;
-            }
             const floor=cpu.feetY-cpu.height-12;
             const targetY=Math.max(48,Math.min(floor-76,player.y+(player.height-cpu.height)*.55-56));
             const climb=cpu.y>targetY+12;
             const descend=cpu.y<targetY-18;
-            if (now>=this.characterCooldownUntil) {
-                const move=distance<165?(now>=(cpu.eggReady?.orbit??0)?'orbit':'low')
-                    :distance<630&&!climb&&!descend?'missile':null;
+            if (!climb && !descend && now>=this.characterCooldownUntil) {
+                const move=distance<110?(now>=(cpu.eggReady?.protocol??0)?'protocol':'jab')
+                    :distance<235?(now>=(cpu.eggReady?.rampage??0)?'rampage':'low')
+                    :distance<630?'missile':null;
                 if (move && cpu.startMove(move,player)) {
                     this.setMovement(cpu,false,false,false);
                     this.recordAction('egg_'+move);
@@ -585,9 +511,7 @@ export class CpuFighter {
             wait(1100);
             return true;
         }
-        if (cpu.characterId === 'x' && distance < 140 && now >= this.characterCooldownUntil &&
-            (cpu.saberDrawn ? cpu.startSaber() :
-                cpu.startPhysical(cpu.isGrounded ? 'jab' : 'airPunch'))) {
+        if (cpu.characterId === 'x' && distance < 140 && now >= this.characterCooldownUntil && cpu.startSaber()) {
             this.recordAction('heavy');
             wait(700);
             return true;
@@ -614,27 +538,6 @@ export class CpuFighter {
             }
         }
 
-        if (cpu.characterId === 'x' && now >= this.characterCooldownUntil) {
-            if (((distance < 145 && !cpu.saberDrawn) || (distance > 270 && cpu.saberDrawn))
-                && !cpu.busterCharging && cpu.toggleSaber()) {
-                wait(420);
-                return true;
-            }
-            if (cpu.saberDrawn && distance < 145 && (player.guardType === 'high' && cpu.isGrounded
-                ? cpu.startSwordMove('sGround') || cpu.startSaber('low') : cpu.startSaber())) {
-                this.recordAction('saber');
-                wait(610);
-                return true;
-            }
-        }
-        if (cpu.characterId === 'espio' && now >= this.characterCooldownUntil && distance < 280) {
-            const technique = player.guardType === 'high' && distance < 115 ? 'drill' : 'smoke';
-            if (cpu.startNinjaTechnique(technique, player)) {
-                this.recordAction('espio_' + technique);
-                wait(1050);
-                return true;
-            }
-        }
         if (cpu.characterId === 'espio' && player.characterId === 'bass' && distance > 210 &&
             distance < 850 && now >= this.characterCooldownUntil) {
             cpu.isThrowingShuriken = true;
@@ -953,35 +856,10 @@ export class CpuFighter {
             this.act('spin', cpu, now);
             return;
         }
-        if (cpu.characterId === 'protoman') {
-            const guard = !cpu.shieldThrow && now >= (cpu.guardBrokenUntil || 0) &&
-                canGuard && projectileThreat && now >= this.guardReactionAt;
-            cpu.keys[cpu.controls.heavy] = guard;
-            if (guard) {
-                this.setMovement(cpu,false,false,false);
-                return;
-            }
-            if (cpu.lastProjectileBlockAt > (this.lastProtoCounterAt ?? -Infinity) &&
-                now-cpu.lastProjectileBlockAt < 850 && cpu.canUseBuster() && distance < 950) {
-                this.lastProtoCounterAt = cpu.lastProjectileBlockAt;
-                if (distance < 120 && cpu.startRobotAction('bash')) {
-                    this.recordAction('heavy');
-                } else {
-                    const direction = towardRight ? 1 : -1;
-                    const level = cpu.busterCharging ? getBusterLevel(cpu) : 1;
-                    cpu.busterCharging = false;
-                    cpu.busterChargeStart = 0;
-                    game.projectiles.push(new BusterProjectile(cpu,level,direction));
-                    cpu.onBusterFired(level,direction);
-                    this.recordAction('buster');
-                    this.busterCooldownUntil = now+750;
-                }
-                return;
-            }
-        }
         if ((cpu.characterId === 'protoman' || cpu.rockCopyEnabled) && cpu.canUseBuster() &&
             now >= this.busterCooldownUntil &&
             (cpu.busterCharging || distance >= (cpu.rockCopyEnabled ? (cpu.weaponSet !== 'base' ? 560 : 425) : 145) && distance < 1000)) {
+            if (cpu.characterId === 'protoman') cpu.keys[cpu.controls.heavy] = projectileThreat && now >= this.guardReactionAt;
             this.setMovement(cpu, false, false, false);
             if (!cpu.busterCharging) {
                 cpu.busterCharging = true;
@@ -999,6 +877,17 @@ export class CpuFighter {
             return;
         }
         const bassFiring = player.characterId === 'bass' && player.state === 'shoot';
+        if (cpu.characterId === 'protoman') {
+            cpu.keys[cpu.controls.heavy] = canGuard && projectileThreat && now >= this.guardReactionAt;
+            if (cpu.keys[cpu.controls.heavy]) {
+                if (player.characterId === 'bass' && distance < 950 && this.chargeBusterAgainstBass(cpu, player, now)) {
+                    if (cpu.busterCharging) this.setMovement(cpu, !towardRight, towardRight, false);
+                    return;
+                }
+                this.setMovement(cpu, !towardRight, towardRight, false);
+                return;
+            }
+        }
         if (now >= this.nextDecisionAt && !cpu.isBusy?.() && !cpu.isVulnerable &&
             (!projectileThreat || now >= this.guardReactionAt)) {
             if (cpu.characterId === 'bass' && canGuard &&
@@ -1151,7 +1040,7 @@ export class CpuFighter {
         }
         if (cpu.characterId==='silver' && now>=this.characterCooldownUntil) {
             const air=!cpu.isGrounded, roll=this.random();
-            if (!air && !threatened && cpu.power>=300 && cpu.health<105 &&
+            if (!air && !threatened && cpu.power>=100 && cpu.health<105 &&
                 distance>380 && roll<.42 && cpu.startSuperChange()) {
                 this.setMovement(cpu,false,false);
                 this.recordAction('silver_transform');
@@ -1342,7 +1231,6 @@ export class CpuFighter {
     }
 
     resetMatch() {
-        this.lastProtoCounterAt = -Infinity;
         this.nextDecisionAt = 0;
         this.currentAction = 'approach';
         this.lastAction = null;
